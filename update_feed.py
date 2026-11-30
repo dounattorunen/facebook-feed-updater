@@ -825,6 +825,7 @@ def build_chatgpt_row(row):
         if list_price and list_price > current:
             price = f"{list_price} {currency}"
             sale_price = f"{int(current)} {currency}"
+    price, sale_price = apply_page_price(item_id, row.get("link", ""), price, sale_price)
 
     out = {
         "item_id": item_id,
@@ -890,6 +891,35 @@ def strip_leading_item_no(desc):
     return META_LEADING_ITEM_NO.sub("", desc or "", count=1).strip()
 
 
+
+# 商品ページに今出ている価格でフィードの価格を補正する（Meta用・ChatGPT用）
+# futureshopの自動フィードには「スペシャルセール価格（10%OFF）」のような期間限定の値下げが載らないため、
+# 毎朝読み取っている商品ページの「定価 … のところ セール価格 … 円」を優先する。
+# セールが終わってページが通常価格に戻れば、翌朝の実行でフィードも戻る。
+PAGE_PRICE_OVERRIDE = True
+PAGE_PRICE_OVERRIDES = []   # (商品番号, 変更前, 変更後) … 実行ログ用
+
+def apply_page_price(item_id, link, price, sale_price):
+    """price / sale_price（"14300 JPY" 形式）を、商品ページの表示に合わせて返す"""
+    if not PAGE_PRICE_OVERRIDE:
+        return price, sale_price
+    page_html = PRODUCT_PAGE_CACHE.get(str(link or "").split("?")[0])
+    if not page_html:
+        return price, sale_price
+    reg_v, now_v = parse_page_price(page_html)
+    cur = _yen(sale_price) or _yen(price)
+    if not now_v or not cur or now_v == cur:
+        return price, sale_price
+    currency = (re.search(r"[A-Z]{3}", price or "") or re.search(r"[A-Z]{3}", "JPY")).group(0)
+    base = reg_v or _yen(price)
+    if base and now_v < base:
+        new_price, new_sale = f"{base} {currency}", f"{now_v} {currency}"
+    else:
+        new_price, new_sale = f"{now_v} {currency}", ""
+    if (new_price, new_sale) != (price, sale_price):
+        PAGE_PRICE_OVERRIDES.append((item_id, f"{price} / {sale_price or '-'}", f"{new_price} / {new_sale or '-'}"))
+    return new_price, new_sale
+
 def build_meta_row(row):
     """process_row 後の行から Meta用の行を作る（ChatGPT用の行を作った後に呼ぶ）"""
     out = dict(row)
@@ -906,6 +936,7 @@ def build_meta_row(row):
         if list_price and list_price > current:
             out["price"] = f"{list_price} {currency}"
             out["sale_price"] = f"{int(current)} {currency}"
+    out["price"], out["sale_price"] = apply_page_price(item_id, row.get("link", ""), out["price"], out["sale_price"])
 
     out["title"] = clean_meta_title(row.get("title", ""), bool(out["sale_price"]))
     return out
@@ -1287,6 +1318,12 @@ def main():
         print(f"  - 売り切れ扱い {item_id}: {reason}")
     focus = [m["id"] for m in meta_rows if m[META_FOCUS_LABEL_FIELD] == "注力"]
     print(f"Facebook用 {META_FOCUS_LABEL_FIELD}（注力）: {len(focus)}商品 {focus}")
+    seen_price = {}
+    for item_id, before, after in PAGE_PRICE_OVERRIDES:
+        seen_price.setdefault(item_id, (before, after))
+    print(f"商品ページの価格に合わせて補正した商品（セール価格など）: {len(seen_price)}商品")
+    for item_id, (before, after) in seen_price.items():
+        print(f"  - 価格補正 {item_id}: {before} → {after}")
     with open(output_file, "w", encoding="utf-8", newline="") as outfile:
         writer = csv.DictWriter(outfile, fieldnames=meta_fieldnames)
         writer.writeheader()
