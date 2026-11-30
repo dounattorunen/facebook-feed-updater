@@ -1001,6 +1001,21 @@ def parse_heel(page_html):
     except ValueError:
         return None
 
+PAGE_PRICE_AREA = re.compile(r'class="FS2_itemPrice_area">(.*?)</div>', re.S)
+
+def parse_page_price(page_html):
+    """商品ページに今出ている（定価, 販売価格）。読めなければ (None, None)。
+    フィードに載らない値下げ（例：BF後の「スペシャルセール10%OFF」）もここで拾う"""
+    m = PAGE_PRICE_AREA.search(page_html or "")
+    if not m:
+        return None, None
+    area = re.sub(r"<[^>]+>", " ", m.group(1))
+    reg = re.search(r"定価\s*([\d,]+)\s*円", area)
+    now = re.search(r'([\d,]+)\s*円\s*(?:\(税込\)|（税込）)', area) or re.findall(r"([\d,]+)\s*円", area)
+    now_v = int((now.group(1) if hasattr(now, "group") else now[-1]).replace(",", "")) if now else None
+    reg_v = int(reg.group(1).replace(",", "")) if reg else None
+    return reg_v, now_v
+
 PAGE_TITLE_PATTERN = re.compile(r'<h1 class="itemTitle">(.*?)</h1>', re.S)
 
 def parse_page_title(page_html):
@@ -1087,6 +1102,13 @@ def build_search_entry(row, meta_row):
     title, brand, _mens = cg_title(item_id, raw_title)
     brand_label = cg_brand(item_id, raw_title)[1]
     price, sale = _yen(meta_row.get("price")), _yen(meta_row.get("sale_price"))
+    # 価格は商品ページに今出ている値を優先（フィードは値下げが遅れて反映されたり、載らなかったりする）
+    page_reg, page_now = parse_page_price(page_html)
+    if page_now:
+        if page_reg and page_now < page_reg:
+            price, sale = page_reg, page_now
+        else:
+            price, sale = page_reg or page_now, None
     meta_title = meta_row.get("title", "")
     # キーワード欄は商品ページの最新の内容を使う（読めないときだけ goods_*.csv の値）
     page_keywords = parse_page_keywords(page_html)
