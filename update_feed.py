@@ -987,6 +987,20 @@ def parse_review(page_html):
     except ValueError:
         return n, None
 
+HEEL_PATTERN = re.compile(r'\[ヒール(?:高さ|高)\]\s*</th>\s*<td[^>]*>(.*?)</td>', re.S)
+
+def parse_heel(page_html):
+    """商品ページの仕様表「[ヒール高さ] 約2.5cm」の数字（cm）。インヒールの補足は無視して最初の数字。無ければ None"""
+    m = HEEL_PATTERN.search(page_html or "")
+    if not m:
+        return None
+    v = unicodedata.normalize("NFKC", re.sub(r"<[^>]+>", " ", m.group(1)))
+    n = re.search(r"(\d+(?:\.\d+)?)\s*(?:cm|センチ)", v)
+    try:
+        return float(n.group(1)) if n and float(n.group(1)) < 20 else None
+    except ValueError:
+        return None
+
 PAGE_TITLE_PATTERN = re.compile(r'<h1 class="itemTitle">(.*?)</h1>', re.S)
 
 def parse_page_title(page_html):
@@ -1098,6 +1112,7 @@ def build_search_entry(row, meta_row):
         "mp": parse_member_price(page_html),      # 会員特別価格（ログインで適用。無ければ null）
         "rc": parse_review(page_html)[0],         # レビュー件数
         "ra": parse_review(page_html)[1],         # レビューの平均評価（件数0なら null）
+        "hh": parse_heel(page_html),              # ヒールの高さ（cm。仕様表に無ければ null）
     }
 
 # 出来上がったデータがこれより少なければ、何かの失敗（フィードの取得・商品ページの読み込み）とみなし、
