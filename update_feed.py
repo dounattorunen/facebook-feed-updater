@@ -664,6 +664,26 @@ def cg_category(title):
     return ""
 
 
+# ==========================================
+# 3.55 Google/Pinterestカタログ用の google_product_category
+# ==========================================
+# Google商品taxonomy（https://support.google.com/merchants/answer/6324436）のID。
+# このフィード（facebook_feed.csv）はPinterestカタログのデータソースにも登録しているため、
+# Pinterest側の診断で「google_product_categoryが未入力」の警告が出ていた分の対応。
+# 既に上で作っている cg_category()（靴/バッグ/傘の判定）をそのまま流用する。
+GOOGLE_CATEGORY_SHOES = "187"       # Apparel & Accessories > Shoes
+GOOGLE_CATEGORY_BAGS = "6551"       # Apparel & Accessories > Handbags, Wallets & Cases
+GOOGLE_CATEGORY_ACCESSORY = "167"   # Apparel & Accessories > Clothing Accessories（傘など）
+
+def google_product_category_id(category):
+    if category.startswith("バッグ"):
+        return GOOGLE_CATEGORY_BAGS
+    if category.startswith("ファッション小物"):
+        return GOOGLE_CATEGORY_ACCESSORY
+    # 判定が付かない場合も含め、店の主力である靴をデフォルトにする
+    return GOOGLE_CATEGORY_SHOES
+
+
 CHATGPT_FIELDNAMES = [
     "item_id", "title", "description", "url", "brand", "seller_name", "image_url", "additional_image_urls",
     "availability", "price", "sale_price", "condition", "product_category", "gender", "age_group", "gtin", "mpn",
@@ -939,6 +959,9 @@ def build_meta_row(row):
     out["price"], out["sale_price"] = apply_page_price(item_id, row.get("link", ""), out["price"], out["sale_price"])
 
     out["title"] = clean_meta_title(row.get("title", ""), bool(out["sale_price"]))
+
+    cg_t = cg_title(item_id, raw_title)[0]
+    out["google_product_category"] = google_product_category_id(cg_category(cg_t))
     return out
 
 
@@ -1308,7 +1331,7 @@ def main():
             m_row[META_STOCK_LABEL_FIELD] = "在庫切れ"
             meta_marked_oos.append((m_row.get("id", ""), low_variant_reason(stock)))
         meta_rows.append(m_row)
-    meta_fieldnames = fieldnames + [f for f in ("brand", "sale_price", META_STOCK_LABEL_FIELD, META_FOCUS_LABEL_FIELD) if f not in fieldnames]
+    meta_fieldnames = fieldnames + [f for f in ("brand", "sale_price", META_STOCK_LABEL_FIELD, META_FOCUS_LABEL_FIELD, "google_product_category") if f not in fieldnames]
     label_counts = {}
     for m_row in meta_rows:
         label_counts[m_row[META_STOCK_LABEL_FIELD]] = label_counts.get(m_row[META_STOCK_LABEL_FIELD], 0) + 1
