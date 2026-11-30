@@ -885,6 +885,12 @@ def build_chatgpt_row(row):
 META_KEYWORD_PAREN = re.compile(r"[\(（]([^\(\)（）]*)[\)）]")
 
 def clean_meta_title(title, has_sale_price):
+    # 末尾のブランド名は、※注記の除去（末尾の「※…」を消す）に巻き込まれないよう先に外して最後に戻す
+    #  例: 「…ローファー※ブラックフライデー20%OFF！返品交換不可 newmo」で newmo まで消えていた
+    stripped = title.rstrip()
+    tail_brand = next((b for b in BRAND_NAMES if stripped.endswith(" " + b)), "")
+    if tail_brand:
+        title = stripped[: -len(tail_brand)]
     t = CG_NOTE_PATTERN.sub(" ", title)
 
     def _paren(m):
@@ -904,6 +910,8 @@ def clean_meta_title(title, has_sale_price):
         body = re.sub(r"[/／]\s*セール|●\s*セール\s*●|セール(?=\s|$)", " ", body)
         t = head + sep + body
     t = re.sub(r"\s+", " ", t).strip()
+    if tail_brand and not t.rstrip().endswith(tail_brand):
+        t = f"{t.rstrip()} {tail_brand}"
     return truncate_field(t, 150)
 
 
