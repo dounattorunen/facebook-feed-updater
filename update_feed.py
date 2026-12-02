@@ -1188,7 +1188,8 @@ def build_search_entry(row, meta_row):
         "b": brand_label,
         "c": cg_category(title),
         "u": link,
-        "i": str(row.get("image_link", "")).split("?")[0],
+        # 画像：フィードの画像が空（登録直後の新商品など）なら、商品ページの og:image
+        "i": (str(row.get("image_link", "")) or _meta(page_html, "og:image")).split("?")[0],
         "p": price,                       # 定価（セールでなければ販売価格）
         "s": sale,                        # セール価格（無ければ null）
         "k": " ".join(dict.fromkeys(unicodedata.normalize("NFKC", html.unescape(keywords)).split())),  # 重複語は1回に
