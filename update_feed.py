@@ -195,7 +195,11 @@ def clean_title_text(text):
     text = html.unescape(text)
     text = text.replace("\xa0", " ")
     text = MULTI_SPACE_PATTERN.sub(" ", text)
-    return text.strip()
+    text = text.strip()
+    # 途中で切れた商品名（フィード側で文字数が切られ「【2026秋冬新作・新色」で終わる等）は、閉じ括弧を補う
+    if text.count("【") > text.count("】"):
+        text += "】"
+    return text
 
 # 位置を問わず「No./NO,/№/品番」＋番号（スラッシュ区切りの複数品番も含む）を除去
 ITEM_NO_PATTERN = re.compile(
