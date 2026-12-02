@@ -1,0 +1,79 @@
+name: Site Watch
+
+on:
+  schedule:
+    # 1時間ごと（毎時17分）。トップや主要LPの表示チェックと、主要ファイルの自動保存
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: site-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github
+
+      # 前回の状態（各ファイルのハッシュ・サイズ）を復元
+      - name: Restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: watch_state
+          key: site-watch-state-${{ github.run_id }}
+          restore-keys: site-watch-state-
+
+      - name: Check site
+        id: watch
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: bash .github/scripts/site_watch.sh
+
+      - name: Save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: watch_state
+          key: site-watch-state-${{ github.run_id }}
+
+      # 変わったファイルを保存（Actions の実行結果ページからダウンロードできる。90日保管）
+      - name: Keep changed files
+        if: steps.watch.outputs.changed != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-backup-${{ github.run_id }}
+          path: changed/
+          retention-days: 90
+
+      # 異常があればIssueを作る（GitHubから登録メールに通知が届く）。復旧したら自動で閉じる
+      - name: Open or close alert issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ALERT: ${{ steps.watch.outputs.alert }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="【要確認】bath-ec.com に異常があります"
+          OPEN=$(gh issue list -R "$REPO" --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ "$ALERT" = "true" ]; then
+            BODY=$(printf '@%s\n\n%s\n\n検出時刻: %s（日本時間）\n実行結果: %s\n\n過去の版は、Actions の「Site Watch」の各実行結果（Artifacts）か、Macの「8_見張りから復元」で戻せます。' \
+              "${{ github.repository_owner }}" "$(cat alerts.txt)" "$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')" "$RUN_URL")
+            if [ -n "$OPEN" ]; then
+              gh issue comment "$OPEN" -R "$REPO" --body "$BODY"
+            else
+              gh issue create -R "$REPO" --title "$TITLE" --body "$BODY"
+            fi
+          elif [ -n "$OPEN" ]; then
+            gh issue close "$OPEN" -R "$REPO" --comment "復旧を確認しました（$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')）"
+          fi
