@@ -1266,7 +1266,18 @@ def supplement_search_entries(feed_ids):
 
 def write_search_index(processed_rows, meta_rows):
     import json
-    items = [e for e in (build_search_entry(r, m) for r, m in zip(processed_rows, meta_rows)) if e]
+    items, oos = [], []
+    for r, m in zip(processed_rows, meta_rows):
+        e = build_search_entry(r, m)
+        if e:
+            items.append(e)
+        elif r.get("id"):
+            # 在庫切れ・入荷前の商品（検索結果には出さない）。品番ぴったりで0件のときに「在庫がありません」と商品ページを案内する用
+            try:
+                t = cg_title(r["id"], ITEM_TITLES.get(r["id"]) or r.get("title", ""))[0]
+            except Exception:
+                t = str(r.get("title", ""))
+            oos.append({"id": r["id"], "t": t, "u": str(r.get("link", "")).split("?")[0]})
     try:
         extra = supplement_search_entries([r.get("id", "") for r in processed_rows])
         if extra:
@@ -1281,10 +1292,12 @@ def write_search_index(processed_rows, meta_rows):
         print(f"::warning title=サイト内検索::データが不完全なため更新しませんでした（{len(items)}商品 / 色・サイズあり {with_v}商品）。"
               "サイトには前回のデータが残ります")
         return
-    data = {"updated": datetime.now(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d %H:%M"), "items": items}
+    in_ids = {e["id"] for e in items}
+    oos = [o for o in oos if o["id"] not in in_ids]
+    data = {"updated": datetime.now(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d %H:%M"), "items": items, "oos": oos}
     with open(search_index_file, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"サイト内検索用インデックスを出力しました: {search_index_file}（{len(items)}商品 / 色・サイズあり {with_v}商品）")
+    print(f"サイト内検索用インデックスを出力しました: {search_index_file}（{len(items)}商品 / 色・サイズあり {with_v}商品 / 在庫切れの案内用 {len(oos)}商品）")
 
 # ==========================================
 # 4. メイン処理
