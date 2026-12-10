@@ -5,7 +5,7 @@ GitHub Actions（update.yml）から毎日実行する。
   ・futureshop の商品一覧（標準検索の全件表示）から、公開中で買える商品を集める
   ・一覧に無い商品URLは1件ずつ確かめ、ページが無い（404 = 非公開・削除）ものだけ消す
     （在庫切れで一覧に出ないだけの商品はページがあるので残す）
-  ・一覧にあってサイトマップに無い商品URLを足す
+  ・一覧にあってサイトマップに無い商品URLを足す（足した日を lastmod に入れる）
   ・商品以外のURL（特集ページなど）は一切さわらない
 変更があったときだけ sitemap_upload.xml を書き出す（アップロードはワークフロー側。リポジトリには残さない）。
 変更内容は sitemap_changes.txt に書き、前の版は sitemap_backup/ に残す。
@@ -106,7 +106,9 @@ def main():
     for u in remove:
         new_xml = re.sub(r"[ \t]*<url>\s*<loc>\s*" + re.escape(u) + r"\s*</loc>.*?</url>[ \t]*\r?\n?", "", new_xml, flags=re.S)
     if add:
-        lines = "".join(f"  <url><loc>{u}</loc></url>\n" for u in add)
+        # 足した商品URLには、足した日を lastmod として入れる（既存のURLには入れない：日付が正確でなくなるため）
+        today = datetime.now(ZoneInfo("Asia/Tokyo")).strftime("%Y-%m-%d")
+        lines = "".join(f"  <url><loc>{u}</loc><lastmod>{today}</lastmod></url>\n" for u in add)
         new_xml = re.sub(r"</urlset>\s*$", lines + "</urlset>\n", new_xml)
     if "</urlset>" not in new_xml or new_xml.count("<url>") != len(locs) - len(remove) + len(add):
         print("::warning title=sitemap::書き換えの結果が想定と合わないため、何もしません")
