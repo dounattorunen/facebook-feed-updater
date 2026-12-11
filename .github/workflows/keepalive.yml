@@ -1,0 +1,41 @@
+name: ネクストエンジン トークン延命
+
+on:
+  schedule:
+    - cron: '17 18 * * *'  # 毎日 3:17（日本時間）。refresh_token は3日で切れるため毎日呼ぶ
+  workflow_dispatch:
+
+concurrency:
+  group: ne-token
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ranking
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests
+      - name: APIを1回呼ぶ
+        env:
+          NE_ACCESS_TOKEN: ${{ secrets.NE_ACCESS_TOKEN }}
+          NE_REFRESH_TOKEN: ${{ secrets.NE_REFRESH_TOKEN }}
+        run: python keepalive.py
+      - name: 新しいトークンを Secrets に保存
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -f tokens_out.json ]; then
+            A=$(jq -r .access_token tokens_out.json); R=$(jq -r .refresh_token tokens_out.json)
+            echo "::add-mask::$A"; echo "::add-mask::$R"
+            printf '%s' "$A" | gh secret set NE_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY"
+            printf '%s' "$R" | gh secret set NE_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY"
+            rm -f tokens_out.json
+            echo "トークンを更新しました"
+          fi

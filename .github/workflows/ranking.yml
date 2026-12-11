@@ -1,0 +1,62 @@
+name: 人気ランキング更新
+
+on:
+  schedule:
+    - cron: '10 21 * * 0'  # 毎週月曜 朝6:10（日本時間）。6:00のフィード更新とずらす
+  workflow_dispatch:        # Actions 画面から手動実行
+
+concurrency:
+  group: ne-token           # トークンを使う処理を同時に動かさない
+  cancel-in-progress: false
+
+jobs:
+  ranking:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ranking
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests pyyaml
+
+      - name: ランキングを集計
+        env:
+          NE_ACCESS_TOKEN: ${{ secrets.NE_ACCESS_TOKEN }}
+          NE_REFRESH_TOKEN: ${{ secrets.NE_REFRESH_TOKEN }}
+        run: python build_ranking.py
+
+      - name: 新しいトークンを Secrets に保存
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -f tokens_out.json ]; then
+            A=$(jq -r .access_token tokens_out.json); R=$(jq -r .refresh_token tokens_out.json)
+            echo "::add-mask::$A"; echo "::add-mask::$R"
+            printf '%s' "$A" | gh secret set NE_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY"
+            printf '%s' "$R" | gh secret set NE_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY"
+            rm -f tokens_out.json
+            echo "トークンを更新しました"
+          fi
+
+      - name: bath-ec.com にアップロード
+        run: |
+          for f in ranking.json site/ranking.js; do
+            curl -sS --fail -T "$f" "ftp://${{ secrets.FTP_SERVER }}/public_html/ranking/$(basename $f)" \
+              --user "${{ secrets.FTP_USERNAME }}:${{ secrets.FTP_PASSWORD }}"
+          done
+
+      - name: 履歴として ranking.json を保存
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add ranking.json
+          if ! git diff --staged --quiet; then
+            git commit -m "ranking: $(date +'%Y-%m-%d')"
+            for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
+          fi
