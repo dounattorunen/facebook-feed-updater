@@ -1,0 +1,19 @@
+# ランキング自動更新の設定（変更したら GitHub に push）
+period_days: 28                 # 集計期間。終了日は実行日の前日
+target_shops: ["1", "4", "10"]  # クロールバリエ 楽天市場店 / Yahoo!店 / 本店(bath-ec.com)
+rank_by: quantity               # quantity=販売点数 / amount=売上金額
+proper_price_ratio: 0.75        # 定価の75%以上で売れた明細を数える（全品イベント・クーポン分を含む）
+exclude_marked_down_goods: true # 商品マスタで 売価 < 定価（今セール中）の商品は除外
+exclude_goods_code_keywords: ["sale"]
+exclude_name_keywords: ["福袋", "ノベルティ", "送料", "メンズ", "マスク"]
+exclude_codes: []               # 代表商品コードで除外したい商品
+top_n: 10
+category_top_n: 5
+name_source_shop: "10"           # 商品名はこの店舗(本店)の表記を優先
+tax_rate: 0.10                  # 表示価格(税込) = 定価 × 1.1
+categories:
+  - {key: pumps,    label: パンプス・バレエ,       keywords: ["パンプス", "バレエ"]}
+  - {key: moccasin, label: モカシン・ローファー,   keywords: ["モカシン", "ローファー"]}
+  - {key: sneaker,  label: スニーカー・スリッポン, keywords: ["スニーカー", "スリッポン"]}
+  - {key: boots,    label: ブーツ,                 keywords: ["ブーツ"]}
+brand_tags: {CV: クロールバリエ, BG: クロールバリエ, CVR: クロールバリエ, NM: newmo, BR: バスルーム, CO: バスクラフト, BC: バスクラフト, EV: elevage}
