@@ -32,8 +32,11 @@
     });
     var $ = window.jQuery;
     if ($ && $(list).hasClass('slick-initialized')) {
-      $(list).slick('removeSlide', null, null, true);
-      items.forEach(function (h) { $(list).slick('slickAdd', h); });
+      // スライダー（slick）を同じ設定のまま作り直す（slickAdd だと li の中身が崩れるため）
+      var opts = $.extend(true, {}, $(list).slick('getSlick').originalSettings);
+      $(list).slick('unslick');
+      list.innerHTML = items.join('');
+      $(list).slick(opts);
     } else {
       list.innerHTML = items.join('');
     }
