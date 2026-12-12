@@ -2,7 +2,8 @@
 
   python build_ranking.py                 … APIから取得して作成
   python build_ranking.py --rows x.csv    … 手元のCSV（ne_tool の data/order_rows_api.csv）で試す
-公開するのは順位・商品名・画像・価格・リンクだけ（売上金額・点数は出さない）"""
+公開するのは順位・商品名・画像・価格・リンクだけ（売上金額・点数は出さない）
+前週比：7日前までの28日間でも同じ集計をして、順位の動き（move/prev）を付ける"""
 import argparse
 import csv
 import datetime as dt
@@ -142,6 +143,21 @@ def build(rows, cfg, start, end, info, ids):
     return out, unknown
 
 
+def add_moves(cur, prev):
+    """前週の順位と比べて move（up/down/same/new）と prev（前週の順位）を付ける"""
+    def mark(items, before):
+        pos = {it["id"]: it["rank"] for it in before}
+        for it in items:
+            p = pos.get(it["id"])
+            it["prev"] = p
+            it["move"] = "new" if p is None else "up" if it["rank"] < p else "down" if it["rank"] > p else "same"
+    mark(cur["all"], prev["all"])
+    before = {c["key"]: c["items"] for c in prev["categories"]}
+    for c in cur["categories"]:
+        mark(c["items"], before.get(c["key"], []))
+    cur["compare"] = prev["period"]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rows", help="受注明細CSV（試験用・ne_tool の data/order_rows_api.csv）")
@@ -157,14 +173,21 @@ def main():
         ids = {str(i["id"]).lower() for i in d.get("items", [])} | {str(o["id"]).lower() for o in d.get("oos", [])}
     else:
         ids = site_ids()
-    rows = csv_rows(a.rows) if a.rows else fetch_rows(cfg, start, end)
+    pend = end - dt.timedelta(days=7)          # 前週の集計期間（比較用）
+    pstart = start - dt.timedelta(days=7)
+    rows = csv_rows(a.rows) if a.rows else fetch_rows(cfg, pstart, end)
     out, unknown = build(rows, cfg, start, end, info, ids)
+    prev, _ = build(rows, cfg, pstart, pend, info, ids)
+    # 前週分のデータが足りないとき（試験用CSVが短いなど）は比較しない
+    if rows and len(prev["all"]) >= 5 and min(str(r["order_date"])[:10] for r in rows) <= str(pstart + dt.timedelta(days=2)):
+        add_moves(out, prev)
     if len(out["all"]) < 5:
         raise SystemExit(f"ランキングが{len(out['all'])}件しかないため更新を中止します（データ取得の異常の可能性）")
     json.dump(out, open("ranking.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"集計 {start}〜{end} / 明細 {len(rows)}件 / サイトの品番 {len(ids)}件 / 総合{len(out['all'])}件")
     for it in out["all"]:
-        print(f"  {it['rank']:>2}. {it['id']:<12} {it['brand']} {it['name']}")
+        mv = {"up": f"↑(前週{it.get('prev')}位)", "down": f"↓(前週{it.get('prev')}位)", "same": "→", "new": "初登場"}.get(it.get("move"), "")
+        print(f"  {it['rank']:>2}. {it['id']:<12} {mv:<12} {it['brand']} {it['name']}")
     if unknown:
         print("※ product_info.json に無い商品（タグ・レビュー未登録）:", ", ".join(unknown))
 
