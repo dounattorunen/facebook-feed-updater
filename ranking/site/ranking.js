@@ -26,7 +26,7 @@
   /* ---------- トップページ ---------- */
   function renderTop(list, data) {
     var items = data.all.map(function (it) {
-      return '<li><a href="' + esc(it.url) + '"><img src="' + esc(it.image) + '" alt="' + esc(it.top_name) + '" loading="lazy" width="600" height="600" /></a>' +
+      return '<li><a href="' + esc(it.url) + '"><img src="' + esc(it.image) + '" alt="' + esc(it.top_name) + '" loading="lazy" width="600" height="600" style="height:auto" /></a>' +
         '<p class="top-ranking-number">' + it.rank + '</p>' +
         '<p>' + esc(it.top_name) + '</p></li>';
     });
