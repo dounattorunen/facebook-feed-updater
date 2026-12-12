@@ -40,8 +40,19 @@ jobs:
               --user "${{ secrets.FTP_USERNAME }}:${{ secrets.FTP_PASSWORD }}"
           done
 
-      # ── サイト内検索の売れ筋（担当：サイト内検索の会話）はここに足す ──
+      # ── サイト内検索の売れ筋（担当：サイト内検索の会話）──
       #    ネクストエンジンを使うステップは「新しいトークンを Secrets に保存」より上に置くこと
+      #    ランキングが失敗しても検索の売れ筋は作る（if: always() で独立させる）
+      - name: サイト内検索の売れ筋を集計（本店・直近60日）
+        id: search_sales
+        if: always()
+        run: python search_sales.py
+
+      - name: サイト内検索の売れ筋を bath-ec.com にアップロード
+        if: always() && steps.search_sales.outcome == 'success'
+        run: |
+          curl -sS --fail -T sales_rank.json "ftp://${{ secrets.FTP_SERVER }}/public_html/search/sales_rank.json" \
+            --user "${{ secrets.FTP_USERNAME }}:${{ secrets.FTP_PASSWORD }}"
 
       - name: 履歴として ranking.json を保存
         if: steps.ranking.outcome == 'success'
