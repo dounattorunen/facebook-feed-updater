@@ -8,7 +8,7 @@ exclude_goods_code_keywords: ["sale"]
 exclude_name_keywords: ["福袋", "ノベルティ", "送料", "メンズ", "マスク"]
 exclude_codes: []               # 代表商品コードで除外したい商品
 top_n: 10
-category_top_n: 5
+category_top_n: 10              # カテゴリ別（/ranking/ は上位5件、カテゴリページは10件まで表示）
 name_source_shop: "10"           # 商品名はこの店舗(本店)の表記を優先
 tax_rate: 0.10                  # 表示価格(税込) = 定価 × 1.1
 categories:
