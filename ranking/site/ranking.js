@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   var JSON_URL = 'https://www.bath-ec.com/ranking/ranking.json';
+  var GA4_ID = 'G-3NLJ7P47CN';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -23,13 +24,71 @@
     return Number(d[0]) + '年' + Number(d[1]) + '月' + Number(d[2]) + '日';
   }
 
+  /* ---------- 前週比（ranking.json の move / prev） ---------- */
+  var MOVE_CSS = '' +
+    '.rk-move{display:inline-block;margin:0 0 4px;padding:2px 7px;font-size:12px;line-height:1.5;font-weight:bold;border-radius:2px;letter-spacing:.02em}' +
+    '.rk-move-up{background:#fdecea;color:#c0392b}' +
+    '.rk-move-new{background:#fff4d6;color:#9a6a00}' +
+    '.rk-move-down,.rk-move-same{background:#f2f2f2;color:#777;font-weight:normal}' +
+    '.bxrk .rk-move{margin:8px 0 0;font-size:11px;padding:1px 6px}' +
+    '.bxrk .rk-move + .bxrk-brand{margin-top:3px}';
+  function moveBadge(it) {
+    if (!it.move) return '';
+    var t = { up: '▲ 前週' + it.prev + '位', down: '▼ 前週' + it.prev + '位', same: '→ 前週と同じ', 'new': '初登場' }[it.move];
+    return t ? '<span class="rk-move rk-move-' + esc(it.move) + '">' + t + '</span>' : '';
+  }
+  function addCss(id, css) {
+    if (document.getElementById(id)) return;
+    var st = document.createElement('style'); st.id = id; st.textContent = css;
+    document.head.appendChild(st);
+  }
+
+  /* ---------- GA4 計測（どこの何位がどれだけ見られ・押されたか） ---------- */
+  // GA4 の「アイテムリスト名」で、トップ／ランキングページ／カテゴリページを区別できます
+  var LISTS = {};
+  function listAttr(id, name, items) {
+    LISTS[id] = { name: name, items: items };
+    return ' data-rk-list="' + esc(id) + '"';
+  }
+  function gaItem(it, id) {
+    return { item_id: it.id, item_name: it.brand + ' ' + it.name, item_brand: it.brand, index: it.rank,
+             price: it.price, item_list_id: id, item_list_name: LISTS[id].name };
+  }
+  function ga(name, id, items) {
+    if (typeof window.gtag !== 'function' || !LISTS[id]) return;
+    window.gtag('event', name, { send_to: GA4_ID, item_list_id: id, item_list_name: LISTS[id].name,
+      items: items.map(function (it) { return gaItem(it, id); }) });
+  }
+  // 画面に入ったら1回だけ「表示」を送る（タブで隠れているカテゴリは、開いたときに送る）
+  function watchView(el, id) {
+    if (!el || !('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting) { io.disconnect(); ga('view_item_list', id, LISTS[id].items); }
+      });
+    }, { threshold: 0.3 });
+    io.observe(el);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a') : null;
+    var box = a && a.closest('[data-rk-list]');
+    var li = a && a.closest('[data-rk-rank]');
+    if (!box || !li) return;
+    var id = box.getAttribute('data-rk-list'), rank = Number(li.getAttribute('data-rk-rank'));
+    var it = LISTS[id] && LISTS[id].items.filter(function (x) { return x.rank === rank; })[0];
+    if (it) ga('select_item', id, [it]);
+  }, true);
+
   /* ---------- トップページ ---------- */
   function renderTop(list, data) {
     var items = data.all.map(function (it) {
-      return '<li><a href="' + esc(it.url) + '"><img src="' + esc(it.image) + '" alt="' + esc(it.top_name) + '" loading="lazy" width="600" height="600" style="height:auto" /></a>' +
+      return '<li data-rk-rank="' + it.rank + '"><a href="' + esc(it.url) + '"><img src="' + esc(it.image) + '" alt="' + esc(it.top_name) + '" loading="lazy" width="600" height="600" style="height:auto" /></a>' +
         '<p class="top-ranking-number">' + it.rank + '</p>' +
         '<p>' + esc(it.top_name) + '</p></li>';
     });
+    list.setAttribute('data-rk-list', 'ranking_top');
+    LISTS.ranking_top = { name: 'ランキング｜トップページ', items: data.all };
+    watchView(list, 'ranking_top');
     var $ = window.jQuery;
     if ($ && $(list).hasClass('slick-initialized')) {
       // スライダー（slick）を同じ設定のまま作り直す（slickAdd だと li の中身が崩れるため）
@@ -48,26 +107,36 @@
     var liCls = isAll && it.rank <= 3 ? 'rk-card rk-top' : 'rk-card';
     var tags = it.tags && it.tags.length ? '<ul class="rk-tags">' + it.tags.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '';
     var rev = it.rating ? '<p class="rk-stars"><a href="https://www.bath-ec.com/fs/bath/ReviewListGoods.html?goods=' + esc(it.id) + '"><span>' + stars(it.rating) + '</span> ' + it.rating.toFixed(1) + '（' + it.review_count + '件）</a></p>' : '';
-    return '<li class="' + liCls + '">' +
+    return '<li class="' + liCls + '" data-rk-rank="' + it.rank + '">' +
       '<a class="rk-img" href="' + esc(it.url) + '"><span class="rk-no ' + noCls + '">' + it.rank + '<small>位</small></span>' +
       '<img src="' + esc(it.image) + '" alt="' + esc(it.brand + ' ' + it.name) + '" loading="lazy" width="600" height="600"></a>' +
-      '<div class="rk-body"><p class="rk-brand">' + esc(it.brand) + '</p>' +
+      '<div class="rk-body">' + moveBadge(it) + '<p class="rk-brand">' + esc(it.brand) + '</p>' +
       '<p class="rk-name"><a href="' + esc(it.url) + '">' + esc(it.name) + '</a></p>' +
       '<p class="rk-code">' + esc(it.code) + '</p>' + tags + rev +
       '<p class="rk-price gaihan-price" data-price="' + it.price + '"><strong>' + yen(it.price) + '(消費税込)</strong></p>' +
       '<a class="rk-btn" href="' + esc(it.url) + '">商品を見る</a></div></li>';
   }
   function renderRankingPage(data) {
-    var fill = function (id, items, isAll) {
+    addCss('rk-move-css', MOVE_CSS);
+    var fill = function (id, items, isAll, label) {
       var ul = document.querySelector('#' + id + ' .rk-list');
-      if (ul && items.length) ul.innerHTML = items.map(function (it) { return card(it, isAll); }).join('');
+      if (!ul || !items.length) return;
+      var gid = 'ranking_page_' + id.replace(/^rk-/, '');
+      LISTS[gid] = { name: 'ランキング｜ランキングページ ' + label, items: items };
+      ul.setAttribute('data-rk-list', gid);
+      ul.innerHTML = items.map(function (it) { return card(it, isAll); }).join('');
+      watchView(ul, gid);
     };
-    fill('rk-all', data.all, true);
-    data.categories.forEach(function (c) { fill('rk-' + c.key, c.items.slice(0, 5), false); });
+    fill('rk-all', data.all, true, '総合');
+    data.categories.forEach(function (c) { fill('rk-' + c.key, c.items.slice(0, 5), false, c.label); });
     var meta = document.querySelector('.rk-meta');
     if (meta) {
       var e = data.period.end.split('-');
-      meta.textContent = jpDate(data.updated) + '更新　／　集計期間：' + jpDate(data.period.start) + '〜' + Number(e[1]) + '月' + Number(e[2]) + '日（オンラインショップでのご購入数）';
+      meta.textContent = jpDate(data.updated) + '更新　／　集計期間：' + jpDate(data.period.start) + '〜' + Number(e[1]) + '月' + Number(e[2]) + '日（オンラインショップでのご購入数）'
+      if (data.compare) {
+        var c = data.compare.end.split('-');
+        meta.textContent += '　▲▼は前週（' + Number(c[1]) + '月' + Number(c[2]) + '日までの集計）との比較です';
+      }
     }
     var ld = document.getElementById('rk-itemlist-ld') || document.createElement('script');
     ld.type = 'application/ld+json'; ld.id = 'rk-itemlist-ld';
@@ -150,10 +219,9 @@
     var items = cat ? cat.items : data.all;
     var sub = cat ? cat.label + ' 人気ランキング' : '人気アイテムランキング';
 
-    if (!document.getElementById('bxrk-css')) {
-      var st = document.createElement('style'); st.id = 'bxrk-css'; st.textContent = CSS;
-      document.head.appendChild(st);
-    }
+    addCss('bxrk-css', CSS);
+    addCss('rk-move-css', MOVE_CSS);
+    var gid = 'ranking_cat_' + code;
     var box = document.createElement('section');
     box.className = 'bxrk';
     box.setAttribute('aria-label', sub);
@@ -161,12 +229,12 @@
       '<div class="bxrk-head"><p class="bxrk-en">ITEM RANKING</p><p class="bxrk-ja">' + esc(sub) + '</p></div>' +
       '<div class="bxrk-wrap">' +
         '<button type="button" class="bxrk-btn bxrk-prev" aria-label="前へ" hidden></button>' +
-        '<ul class="bxrk-list">' + items.map(function (it) {
+        '<ul class="bxrk-list"' + listAttr(gid, 'ランキング｜カテゴリページ ' + code, items) + '>' + items.map(function (it) {
           var no = it.rank <= 3 ? ' bxrk-no' + it.rank : '';
-          return '<li class="bxrk-item"><a href="' + esc(it.url) + '">' +
+          return '<li class="bxrk-item" data-rk-rank="' + it.rank + '"><a href="' + esc(it.url) + '">' +
             '<span class="bxrk-img"><span class="bxrk-no' + no + '">' + it.rank + '</span>' +
             '<img src="' + esc(it.image) + '" alt="' + esc(it.brand + ' ' + it.name) + '" loading="lazy" width="600" height="600"></span>' +
-            '<p class="bxrk-brand">' + esc(it.brand) + '</p>' +
+            moveBadge(it) + '<p class="bxrk-brand">' + esc(it.brand) + '</p>' +
             '<p class="bxrk-name">' + esc(it.name) + '</p>' +
             '<p class="bxrk-price">' + yen(it.price) + '<small>（税込）</small></p></a></li>';
         }).join('') + '</ul>' +
@@ -174,6 +242,7 @@
       '</div>' +
       '<p class="bxrk-more"><a href="https://www.bath-ec.com/ranking/">ランキングをもっと見る</a></p>';
     anchor.parentNode.insertBefore(box, anchor);
+    watchView(box.querySelector('.bxrk-list'), gid);
 
     var list = box.querySelector('.bxrk-list'), prev = box.querySelector('.bxrk-prev'), next = box.querySelector('.bxrk-next');
     function step() { var li = list.querySelector('.bxrk-item'); return li ? (li.getBoundingClientRect().width + 16) * 2 : 300; }
