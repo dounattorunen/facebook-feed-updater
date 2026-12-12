@@ -6,15 +6,15 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ne-token
+  group: ne-token          # トークンを使う処理を同時に動かさない
   cancel-in-progress: false
 
 jobs:
   keepalive:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ranking
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+      NE_TOKEN_FILE: ${{ github.workspace }}/ne_tokens_out.json
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,17 +25,11 @@ jobs:
         env:
           NE_ACCESS_TOKEN: ${{ secrets.NE_ACCESS_TOKEN }}
           NE_REFRESH_TOKEN: ${{ secrets.NE_REFRESH_TOKEN }}
-        run: python keepalive.py
+        run: python -m ne_common.keepalive
+
+      # ── 必ず最後に置く：新しいトークンを Secrets に保存 ──
       - name: 新しいトークンを Secrets に保存
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
-        run: |
-          if [ -f tokens_out.json ]; then
-            A=$(jq -r .access_token tokens_out.json); R=$(jq -r .refresh_token tokens_out.json)
-            echo "::add-mask::$A"; echo "::add-mask::$R"
-            printf '%s' "$A" | gh secret set NE_ACCESS_TOKEN --repo "$GITHUB_REPOSITORY"
-            printf '%s' "$R" | gh secret set NE_REFRESH_TOKEN --repo "$GITHUB_REPOSITORY"
-            rm -f tokens_out.json
-            echo "トークンを更新しました"
-          fi
+        run: bash ne_common/save_tokens.sh
