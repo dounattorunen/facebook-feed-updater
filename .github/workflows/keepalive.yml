@@ -3,6 +3,7 @@ name: ネクストエンジン トークン延命
 on:
   schedule:
     - cron: '17 18 * * *'  # 毎日 3:17（日本時間）。refresh_token は3日で切れるため毎日呼ぶ
+    - cron: '17 6 * * *'   # 毎日 15:17（日本時間）。GitHub の予約実行は遅れ・抜けがあるので1日2回
   workflow_dispatch:
 
 concurrency:
