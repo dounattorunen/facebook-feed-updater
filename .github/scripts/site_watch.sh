@@ -85,6 +85,7 @@ check(){ # url 最小文字数 含むべき文字
   [[ "$body" == *"${must}"* ]] || alert "${url} に「${must}」が見つかりません"
 }
 check "https://www.bath-ec.com/" 20000 "バスオンラインショップ"
+check "https://www.bath-ec.com/" 20000 "ranking/ranking.js"  # トップのランキング自動更新が消えていないか
 for p in gaihanboshi habahiro teiban pumps boots rain travel feature; do
   check "https://www.bath-ec.com/$p/" 8000 "バスオンラインショップ"
 done
