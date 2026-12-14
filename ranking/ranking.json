@@ -762,24 +762,6 @@
     },
     {
      "rank": 3,
-     "id": "374285",
-     "url": "https://www.bath-ec.com/fs/bath/374285",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/374/374285/374285-m-01-pl.jpg",
-     "brand": "クロールバリエ",
-     "name": "ヒールアップ ステッチショートブーツ",
-     "top_name": "No.374285 クロールバリエヒールアップ ステッチショートブーツ",
-     "code": "No.374285",
-     "price": 18700,
-     "tags": [
-      "洗える"
-     ],
-     "rating": 4.8,
-     "review_count": 4,
-     "prev": 4,
-     "move": "up"
-    },
-    {
-     "rank": 4,
      "id": "174652",
      "url": "https://www.bath-ec.com/fs/bath/174652",
      "image": "https://bath.fs-storage.jp/fs2cabinet/174/174652/174652-m-01-pl.jpg",
@@ -795,6 +777,24 @@
      "review_count": 0,
      "prev": 5,
      "move": "up"
+    },
+    {
+     "rank": 4,
+     "id": "374285",
+     "url": "https://www.bath-ec.com/fs/bath/374285",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/374/374285/374285-m-01-pl.jpg",
+     "brand": "クロールバリエ",
+     "name": "ヒールアップ ステッチショートブーツ",
+     "top_name": "No.374285 クロールバリエヒールアップ ステッチショートブーツ",
+     "code": "No.374285",
+     "price": 18700,
+     "tags": [
+      "洗える"
+     ],
+     "rating": 4.8,
+     "review_count": 4,
+     "prev": 4,
+     "move": "same"
     },
     {
      "rank": 5,
