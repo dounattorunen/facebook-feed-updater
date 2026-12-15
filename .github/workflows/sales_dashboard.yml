@@ -1,0 +1,52 @@
+name: 売上ダッシュボード更新
+
+on:
+  schedule:
+    - cron: '10 20 * * *'   # 5:10（日本時間）
+    - cron: '10 3 * * *'    # 12:10（日本時間）
+    - cron: '10 8 * * *'    # 17:10（日本時間）
+  workflow_dispatch:
+
+concurrency:
+  group: ne-token          # トークンを使う処理を同時に動かさない
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+      NE_TOKEN_FILE: ${{ github.workspace }}/ne_tokens_out.json
+      NE_ACCESS_TOKEN: ${{ secrets.NE_ACCESS_TOKEN }}
+      NE_REFRESH_TOKEN: ${{ secrets.NE_REFRESH_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q requests pyyaml
+
+      - name: データを作る（数字はログに出さない）
+        run: |
+          mkdir -p /tmp/site
+          cp dashboard/site/index.html dashboard/site/chart.umd.min.js /tmp/site/
+          python dashboard/build_data.py --out /tmp/site/data.json
+
+      - name: bath.co.jp/sales/ にアップ（先にアクセス制限を置いて確かめる）
+        env:
+          CORP_FTP_SERVER: ${{ secrets.CORP_FTP_SERVER }}
+          CORP_FTP_USERNAME: ${{ secrets.CORP_FTP_USERNAME }}
+          CORP_FTP_PASSWORD: ${{ secrets.CORP_FTP_PASSWORD }}
+          DASH_USER: ${{ secrets.DASH_USER }}
+          DASH_PASSWORD: ${{ secrets.DASH_PASSWORD }}
+          OFFICE_IP: ${{ secrets.OFFICE_IP }}
+        run: |
+          bash dashboard/deploy.sh /tmp/site
+          rm -rf /tmp/site
+
+      # ── 必ず最後に置く：新しいトークンを Secrets に保存 ──
+      - name: 新しいトークンを Secrets に保存
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: bash ne_common/save_tokens.sh

@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>売上ダッシュボード｜バス・コーポレーション</title>
+<script src="chart.umd.min.js"></script>
+<style>
+:root{--ink:#222;--sub:#666;--line:#e2e2e2;--bg:#f6f6f4;--card:#fff;--up:#1a7f37;--down:#c0392b;--accent:#2f5d8a;--prev:#b9b9b9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;font-size:15px;line-height:1.6}
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline}
+header h1{margin:0;font-size:20px}
+header .meta{color:var(--sub);font-size:13px}
+main{max-width:1240px;margin:0 auto;padding:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.panel h2{margin:0 0 12px;font-size:17px}
+.panel h2 small{font-weight:normal;color:var(--sub);font-size:13px;margin-left:8px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.controls label{font-size:13px;color:var(--sub);margin-right:4px}
+.presets button{border:1px solid #bbb;background:#fff;border-radius:16px;padding:5px 12px;margin:2px;font-size:14px;cursor:pointer}
+.presets button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+select,input[type=date]{font-size:14px;padding:5px 8px;border:1px solid #bbb;border-radius:4px;background:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:12px}
+.kpi .lb{font-size:13px;color:var(--sub)}
+.kpi .v{font-size:26px;font-weight:bold;margin:2px 0 4px;white-space:nowrap}
+.kpi .cmp{font-size:13px;color:var(--sub)}
+.up{color:var(--up);font-weight:bold}.down{color:var(--down);font-weight:bold}
+.prog{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.chartbox{position:relative;height:300px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{background:#fafafa;font-weight:normal;color:var(--sub);font-size:13px;position:sticky;top:0}
+td.l,th.l{text-align:left;white-space:normal}
+tr.click{cursor:pointer}tr.click:hover{background:#f3f7fb}
+.tablewrap{overflow-x:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.note{font-size:12px;color:var(--sub);margin-top:8px}
+.btn{border:1px solid var(--accent);color:var(--accent);background:#fff;border-radius:4px;padding:5px 12px;cursor:pointer;font-size:14px}
+.btn:hover{background:var(--accent);color:#fff}
+#detail{display:none}
+.mx td,.mx th{text-align:center;min-width:56px}
+.mx td.l{text-align:left}
+.mx .s0{background:#fdecea;color:var(--down)}
+.mx .slow{background:#fff6dd}
+.mx .zero{color:#bbb}
+.legend{font-size:12px;color:var(--sub);margin:6px 0}
+.legend span{display:inline-block;padding:1px 6px;margin-right:8px;border-radius:3px}
+</style>
+</head>
+<body>
+<header>
+  <h1>売上ダッシュボード</h1>
+  <span class="meta" id="meta">読み込み中…</span>
+</header>
+<main>
+  <section class="panel">
+    <div class="controls">
+      <div class="presets" id="presets"></div>
+      <div><label>期間</label><input type="date" id="from"> 〜 <input type="date" id="to"></div>
+      <div><label>店舗</label><select id="shop"></select></div>
+      <div><label>ブランド</label><select id="brand"></select></div>
+    </div>
+    <div class="note" id="periodNote"></div>
+  </section>
+
+  <section class="panel">
+    <h2>期間の合計<small id="kpiSub"></small></h2>
+    <div class="kpis" id="kpis"></div>
+    <div class="note">売上は商品代のみ（送料・手数料・税を含まない明細の小計）。受注日で集計し、キャンセルは除いています。セール＝定価の75%未満で売れた分。</div>
+  </section>
+
+  <section class="panel">
+    <h2>今月の進捗<small id="progSub"></small></h2>
+    <div class="prog" id="prog"></div>
+  </section>
+
+  <section class="panel">
+    <h2>売上の推移<small id="chartSub"></small></h2>
+    <div class="chartbox"><canvas id="chart"></canvas></div>
+  </section>
+
+  <div class="two">
+    <section class="panel"><h2>店舗別</h2><div class="tablewrap" id="byShop"></div></section>
+    <section class="panel"><h2>ブランド別</h2><div class="tablewrap" id="byBrand"></div></section>
+  </div>
+
+  <section class="panel">
+    <h2>商品別 TOP30<small>行を押すと色・サイズ別の売れ数と在庫を表示</small></h2>
+    <div class="tablewrap" id="byProduct"></div>
+  </section>
+
+  <section class="panel" id="detail">
+    <h2 id="detailTitle"></h2>
+    <div class="legend"><span class="s0">在庫0</span><span class="slow">在庫が約2週間分以下</span>上段：期間の売れ数／下段：今の在庫（フリー在庫）</div>
+    <div class="tablewrap" id="detailBody"></div>
+    <div class="note">在庫の残り日数の目安は、直近28日の売れるペースで計算しています。</div>
+  </section>
+
+  <section class="panel">
+    <button class="btn" id="csv">表示中の期間の「日別×店舗別」をCSVで保存</button>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var D, chart, state = { preset: 'm', shop: -1, brand: -1 };
+  var yen = function (n) { return '¥' + Math.round(n).toLocaleString('ja-JP'); };
+  var num = function (n, d) { return (n == null || isNaN(n)) ? '—' : n.toLocaleString('ja-JP', { maximumFractionDigits: d || 0, minimumFractionDigits: d || 0 }); };
+  var pct = function (n) { return (n == null || isNaN(n)) ? '—' : (n * 100).toFixed(1) + '%'; };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function chg(cur, prev) {
+    if (!prev) return '<span>—</span>';
+    var r = cur / prev - 1, c = r >= 0 ? 'up' : 'down';
+    return '<span class="' + c + '">' + (r >= 0 ? '+' : '') + (r * 100).toFixed(1) + '%</span>';
+  }
+  // 日付 <-> 日番号
+  function d2i(s) { return Math.round((new Date(s + 'T00:00:00') - new Date(D.start + 'T00:00:00')) / 864e5); }
+  function i2d(i) { var t = new Date(D.start + 'T00:00:00'); t.setDate(t.getDate() + i); return fmt(t); }
+  function fmt(t) { return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
+  function addY(s, y) { var p = s.split('-'); var t = new Date(+p[0] + y, +p[1] - 1, +p[2]); return fmt(t); }
+  function jp(s) { var p = s.split('-'); return +p[0] + '年' + (+p[1]) + '月' + (+p[2]) + '日'; }
+
+  // ---- 集計 ----
+  function inF(r) { return (state.shop < 0 || r[1] === state.shop) && (state.brand < 0 || D.products[r[2]][2] === state.brand); }
+  function sumRange(a, b) {   // 日番号 a..b（含む）
+    var t = { amt: 0, qty: 0, saleAmt: 0, orders: 0 };
+    if (b < 0 || a > D.days - 1) return null;
+    a = Math.max(a, 0); b = Math.min(b, D.days - 1);
+    D.f.forEach(function (r) { if (r[0] >= a && r[0] <= b && inF(r)) { t.amt += r[5]; t.qty += r[4]; if (r[3]) t.saleAmt += r[5]; } });
+    t.orders = countOrders(a, b);
+    return t;
+  }
+  function countOrders(a, b) {
+    var n = 0;
+    if (state.brand < 0) D.oa.forEach(function (r) { if (r[0] >= a && r[0] <= b && (state.shop < 0 || r[1] === state.shop)) n += r[2]; });
+    else D.o.forEach(function (r) { if (r[0] >= a && r[0] <= b && (state.shop < 0 || r[1] === state.shop) && r[2] === state.brand) n += r[3]; });
+    return n;
+  }
+  function range() { return [d2i(el('from').value), d2i(el('to').value)]; }
+  function prevRange(a, b) { var len = b - a + 1; return [a - len, a - 1]; }
+  function yoyRange() { return [d2i(addY(el('from').value, -1)), d2i(addY(el('to').value, -1))]; }
+  function fullyIn(a, b) { return a >= 0 && b <= D.days - 1; }
+
+  // ---- 期間の選び方 ----
+  var LAST = function () { return D.days - 2; };   // 昨日（最終日は今日の途中）
+  var PRESETS = [
+    ['y', '昨日', function () { return [LAST(), LAST()]; }],
+    ['t', '今日（途中）', function () { return [D.days - 1, D.days - 1]; }],
+    ['7', '直近7日', function () { return [LAST() - 6, LAST()]; }],
+    ['28', '直近28日', function () { return [LAST() - 27, LAST()]; }],
+    ['m', '今月', function () { var e = i2d(LAST()); return [d2i(e.slice(0, 8) + '01'), LAST()]; }],
+    ['pm', '先月', function () { var e = new Date(i2d(LAST()) + 'T00:00:00'); var s = new Date(e.getFullYear(), e.getMonth() - 1, 1), t = new Date(e.getFullYear(), e.getMonth(), 0); return [d2i(fmt(s)), d2i(fmt(t))]; }],
+    ['yr', '今年', function () { var e = i2d(LAST()); return [d2i(e.slice(0, 4) + '-01-01'), LAST()]; }]
+  ];
+  function setPreset(k) {
+    state.preset = k;
+    var p = PRESETS.filter(function (x) { return x[0] === k; })[0];
+    var r = p[2](); el('from').value = i2d(Math.max(0, r[0])); el('to').value = i2d(r[1]);
+    document.querySelectorAll('#presets button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
+    render();
+  }
+
+  // ---- 表示 ----
+  function el(id) { return document.getElementById(id); }
+  function kpiCard(label, v, cur, prev, yoy, fmtv, isRate) {
+    var c1 = isRate ? diffPt(cur, prev) : chg(cur, prev), c2 = isRate ? diffPt(cur, yoy) : chg(cur, yoy);
+    return '<div class="kpi"><div class="lb">' + label + '</div><div class="v">' + fmtv(v) + '</div>' +
+      '<div class="cmp">前期間比 ' + c1 + '<br>前年同期比 ' + c2 + '</div></div>';
+  }
+  function diffPt(cur, prev) {
+    if (cur == null || prev == null || isNaN(cur) || isNaN(prev)) return '—';
+    var d = (cur - prev) * 100; return '<span>' + (d >= 0 ? '+' : '') + d.toFixed(1) + 'pt</span>';
+  }
+  function derive(t) { if (!t) return null; return { amt: t.amt, orders: t.orders, qty: t.qty, aov: t.orders ? t.amt / t.orders : NaN, upo: t.orders ? t.qty / t.orders : NaN, sale: t.amt ? t.saleAmt / t.amt : NaN }; }
+
+  function render() {
+    var r = range(), a = r[0], b = r[1];
+    if (a > b) { var x = a; a = b; b = x; }
+    var pr = prevRange(a, b), yr = yoyRange();
+    var cur = derive(sumRange(a, b)), prv = fullyIn(pr[0], pr[1]) ? derive(sumRange(pr[0], pr[1])) : null,
+        yoy = fullyIn(yr[0], yr[1]) ? derive(sumRange(yr[0], yr[1])) : null;
+    var g = function (o, k) { return o ? o[k] : null; };
+    el('periodNote').textContent = jp(i2d(a)) + '〜' + jp(i2d(b)) + '（' + (b - a + 1) + '日間）　前期間：' +
+      (prv ? jp(i2d(pr[0])) + '〜' + jp(i2d(pr[1])) : 'データなし') + '　前年同期：' + (yoy ? jp(i2d(yr[0])) + '〜' + jp(i2d(yr[1])) : 'データなし') +
+      (b === D.days - 1 ? '　※今日の分は更新時点までです' : '');
+    el('kpis').innerHTML =
+      kpiCard('売上', cur.amt, cur.amt, g(prv, 'amt'), g(yoy, 'amt'), yen) +
+      kpiCard('注文件数', cur.orders, cur.orders, g(prv, 'orders'), g(yoy, 'orders'), function (v) { return num(v) + '件'; }) +
+      kpiCard('点数', cur.qty, cur.qty, g(prv, 'qty'), g(yoy, 'qty'), function (v) { return num(v) + '点'; }) +
+      kpiCard('客単価', cur.aov, cur.aov, g(prv, 'aov'), g(yoy, 'aov'), function (v) { return isNaN(v) ? '—' : yen(v); }) +
+      kpiCard('1注文あたり点数', cur.upo, cur.upo, g(prv, 'upo'), g(yoy, 'upo'), function (v) { return num(v, 2) + '点'; }) +
+      kpiCard('セール売上の割合', cur.sale, cur.sale, g(prv, 'sale'), g(yoy, 'sale'), pct, true);
+    el('kpiSub').textContent = filterLabel();
+    renderProgress();
+    renderChart(a, b, yr);
+    renderGroups(a, b, yr);
+    renderProducts(a, b, yr);
+    if (state.detail != null) renderDetail(state.detail, a, b);
+  }
+  function filterLabel() {
+    return (state.shop < 0 ? '全店舗' : D.shops[state.shop]) + '・' + (state.brand < 0 ? '全ブランド' : D.brands[state.brand]);
+  }
+
+  function renderProgress() {
+    var e = i2d(LAST()), y = +e.slice(0, 4), m = +e.slice(5, 7), dd = +e.slice(8, 10);
+    var ms = d2i(e.slice(0, 8) + '01'), cur = sumRange(ms, LAST());
+    var pm = new Date(y, m - 2, 1), pmS = d2i(fmt(pm)), pmDays = new Date(y, m - 1, 0).getDate();
+    var prevM = sumRange(pmS, pmS + Math.min(dd, pmDays) - 1);
+    var lyS = d2i(addY(e.slice(0, 8) + '01', -1)), ly = fullyIn(lyS, lyS + dd - 1) ? sumRange(lyS, lyS + dd - 1) : null;
+    var lyFull = fullyIn(lyS, lyS + new Date(y - 1, m, 0).getDate() - 1) ? sumRange(lyS, lyS + new Date(y - 1, m, 0).getDate() - 1) : null;
+    var daysIn = new Date(y, m, 0).getDate(), fc = cur.amt / dd * daysIn;
+    el('progSub').textContent = y + '年' + m + '月1日〜' + m + '月' + dd + '日（昨日まで・' + filterLabel() + '）';
+    var card = function (lb, v, sub) { return '<div class="kpi"><div class="lb">' + lb + '</div><div class="v">' + v + '</div><div class="cmp">' + (sub || '') + '</div></div>'; };
+    el('prog').innerHTML =
+      card('今月の累計', yen(cur.amt), num(cur.orders) + '件・' + num(cur.qty) + '点') +
+      card('先月の同じ日数まで', prevM ? yen(prevM.amt) : '—', prevM ? '今月は ' + chg(cur.amt, prevM.amt) : '') +
+      card('去年の同じ月・同じ日数まで', ly ? yen(ly.amt) : '—', ly ? '今月は ' + chg(cur.amt, ly.amt) : 'データなし') +
+      card('このペースの月末見込み', yen(fc), lyFull ? '去年の' + m + '月全体 ' + yen(lyFull.amt) + '（' + chg(fc, lyFull.amt) + '）' : '1日平均 ' + yen(cur.amt / dd));
+  }
+
+  function renderChart(a, b, yr) {
+    var len = b - a + 1, monthly = len > 120, labels = [], cur = [], prev = [];
+    var daily = function (x, y) { var arr = {}; D.f.forEach(function (r) { if (r[0] >= x && r[0] <= y && inF(r)) arr[r[0]] = (arr[r[0]] || 0) + r[5]; }); return arr; };
+    var c = daily(a, b), p = daily(yr[0], yr[1]);
+    if (!monthly) {
+      for (var i = 0; i < len; i++) { var s = i2d(a + i); labels.push(+s.slice(5, 7) + '/' + (+s.slice(8, 10))); cur.push(c[a + i] || 0); prev.push(yr[0] + i >= 0 ? (p[yr[0] + i] || 0) : null); }
+    } else {
+      var mk = {}, keys = [];
+      for (var j = 0; j < len; j++) { var k = i2d(a + j).slice(0, 7); if (!(k in mk)) { mk[k] = [0, 0]; keys.push(k); } mk[k][0] += c[a + j] || 0; mk[k][1] += (yr[0] + j >= 0 ? (p[yr[0] + j] || 0) : 0); }
+      keys.forEach(function (k) { labels.push(+k.slice(0, 4) + '/' + (+k.slice(5))); cur.push(mk[k][0]); prev.push(mk[k][1]); });
+    }
+    el('chartSub').textContent = (monthly ? '月別' : '日別') + '・棒：選んだ期間／線：前年同期';
+    if (chart) chart.destroy();
+    if (!window.Chart) return;
+    chart = new Chart(el('chart'), {
+      data: { labels: labels, datasets: [
+        { type: 'bar', label: '売上', data: cur, backgroundColor: '#2f5d8a', order: 2 },
+        { type: 'line', label: '前年同期', data: prev, borderColor: '#b0b0b0', backgroundColor: '#b0b0b0', pointRadius: 0, borderWidth: 2, order: 1, spanGaps: true }] },
+      options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { tooltip: { callbacks: { label: function (x) { return x.dataset.label + '：' + (x.raw == null ? '—' : yen(x.raw)); } } } },
+        scales: { y: { ticks: { callback: function (v) { return v >= 10000 ? (v / 10000) + '万' : v; } } } } }
+    });
+  }
+
+  function group(a, b, key) {   // key: 'shop' | 'brand'
+    var m = {};
+    var add = function (r, k, yo) { var o = m[k] = m[k] || { amt: 0, qty: 0, sale: 0, yamt: 0 }; if (yo) o.yamt += r[5]; else { o.amt += r[5]; o.qty += r[4]; if (r[3]) o.sale += r[5]; } };
+    var yr = yoyRange();
+    D.f.forEach(function (r) {
+      var k = key === 'shop' ? r[1] : D.products[r[2]][2];
+      if (!inF(r)) return;
+      if (r[0] >= a && r[0] <= b) add(r, k, false);
+      else if (r[0] >= yr[0] && r[0] <= yr[1]) add(r, k, true);
+    });
+    return m;
+  }
+  function renderGroups(a, b) {
+    var yrOk = fullyIn(yoyRange()[0], yoyRange()[1]);
+    [['shop', 'byShop', D.shops], ['brand', 'byBrand', D.brands]].forEach(function (g) {
+      var m = group(a, b, g[0]), total = 0;
+      Object.keys(m).forEach(function (k) { total += m[k].amt; });
+      var keys = Object.keys(m).filter(function (k) { return m[k].amt || m[k].yamt; }).sort(function (x, y) { return m[y].amt - m[x].amt; });
+      var h = '<table><tr><th class="l">' + (g[0] === 'shop' ? '店舗' : 'ブランド') + '</th><th>売上</th><th>構成比</th>' +
+        (g[0] === 'shop' ? '<th>注文件数</th><th>客単価</th><th>点数/注文</th>' : '<th>点数</th>') + '<th>セール割合</th><th>前年比</th></tr>';
+      keys.forEach(function (k) {
+        var o = m[k], extra;
+        if (g[0] === 'shop') {
+          var n = 0; (state.brand < 0 ? D.oa : D.o).forEach(function (r) { if (r[0] >= a && r[0] <= b && r[1] === +k && (state.brand < 0 || r[2] === state.brand)) n += state.brand < 0 ? r[2] : r[3]; });
+          extra = '<td>' + num(n) + '</td><td>' + (n ? yen(o.amt / n) : '—') + '</td><td>' + (n ? num(o.qty / n, 2) : '—') + '</td>';
+        } else extra = '<td>' + num(o.qty) + '</td>';
+        h += '<tr><td class="l">' + esc(g[2][k]) + '</td><td>' + yen(o.amt) + '</td><td>' + pct(total ? o.amt / total : NaN) + '</td>' + extra +
+          '<td>' + pct(o.amt ? o.sale / o.amt : NaN) + '</td><td>' + (yrOk ? chg(o.amt, o.yamt) : '—') + '</td></tr>';
+      });
+      el(g[1]).innerHTML = h + '</table>';
+    });
+  }
+
+  function renderProducts(a, b) {
+    var yr = yoyRange(), yrOk = fullyIn(yr[0], yr[1]), m = {};
+    D.f.forEach(function (r) {
+      if (!inF(r)) return;
+      var cur = r[0] >= a && r[0] <= b, yo = r[0] >= yr[0] && r[0] <= yr[1];
+      if (!cur && !yo) return;
+      var o = m[r[2]] = m[r[2]] || { amt: 0, qty: 0, sale: 0, yamt: 0 };
+      if (cur) { o.amt += r[5]; o.qty += r[4]; if (r[3]) o.sale += r[5]; } else o.yamt += r[5];
+    });
+    var keys = Object.keys(m).filter(function (k) { return m[k].qty > 0; }).sort(function (x, y) { return m[y].qty - m[x].qty || m[y].amt - m[x].amt; }).slice(0, 30);
+    var h = '<table><tr><th>順位</th><th class="l">商品</th><th class="l">ブランド</th><th>点数</th><th>売上</th><th>セール割合</th><th>前年比（売上）</th></tr>';
+    keys.forEach(function (k, i) {
+      var o = m[k], p = D.products[k];
+      h += '<tr class="click" data-p="' + k + '"><td>' + (i + 1) + '</td><td class="l">' + esc(p[1]) + '</td><td class="l">' + esc(D.brands[p[2]]) + '</td><td>' + num(o.qty) +
+        '</td><td>' + yen(o.amt) + '</td><td>' + pct(o.amt ? o.sale / o.amt : NaN) + '</td><td>' + (yrOk ? chg(o.amt, o.yamt) : '—') + '</td></tr>';
+    });
+    el('byProduct').innerHTML = h + '</table>';
+    el('byProduct').querySelectorAll('tr.click').forEach(function (tr) {
+      tr.addEventListener('click', function () { state.detail = +tr.dataset.p; var r = range(); renderDetail(state.detail, Math.min(r[0], r[1]), Math.max(r[0], r[1])); el('detail').scrollIntoView({ behavior: 'smooth' }); });
+    });
+  }
+
+  function renderDetail(p, a, b) {
+    var vs = []; D.v.forEach(function (v, i) { if (v[0] === p) vs.push(i); });
+    var sold = {}, pace = {}, L = LAST();
+    D.vf.forEach(function (r) {
+      if (D.v[r[1]][0] !== p) return;
+      if (r[0] >= a && r[0] <= b) sold[r[1]] = (sold[r[1]] || 0) + r[2];
+      if (r[0] > L - 28 && r[0] <= L) pace[r[1]] = (pace[r[1]] || 0) + r[2];
+    });
+    var colors = [], sizes = [], cell = {};
+    vs.sort(function (x, y) { return D.v[x][4] - D.v[y][4]; }).forEach(function (i) {
+      var v = D.v[i], c = v[1] || '（不明）', s = v[2] || v[5];
+      if (colors.indexOf(c) < 0) colors.push(c);
+      if (sizes.indexOf(s) < 0) sizes.push(s);
+      cell[c + '|' + s] = i;
+    });
+    sizes.sort(function (x, y) { return (parseFloat(x) || 999) - (parseFloat(y) || 999); });
+    var h = '<table class="mx"><tr><th class="l">色 ＼ サイズ</th>' + sizes.map(function (s) { return '<th>' + esc(s) + '</th>'; }).join('') + '<th>合計</th></tr>';
+    colors.forEach(function (c) {
+      var tot = 0, row = '';
+      sizes.forEach(function (s) {
+        var i = cell[c + '|' + s];
+        if (i == null) { row += '<td class="zero">－</td>'; return; }
+        var q = sold[i] || 0, st = D.v[i][3], per = (pace[i] || 0) / 28, cls = '';
+        tot += q;
+        if (st === 0) cls = 's0'; else if (st != null && per > 0 && st / per <= 14) cls = 'slow';
+        var left = st != null && per > 0 ? '約' + Math.round(st / per) + '日分' : '';
+        row += '<td class="' + cls + '" title="' + esc(left) + '"><b>' + (q || '<span class="zero">0</span>') + '</b><br><small>在' + (st == null ? '?' : st) + '</small></td>';
+      });
+      h += '<tr><td class="l">' + esc(c) + '</td>' + row + '<td><b>' + tot + '</b></td></tr>';
+    });
+    el('detailTitle').textContent = '色・サイズ別：' + D.products[p][1] + '（' + jp(i2d(a)) + '〜' + jp(i2d(b)) + '）';
+    el('detailBody').innerHTML = vs.length ? h + '</table>' : '<p>色・サイズの情報がありません。</p>';
+    el('detail').style.display = 'block';
+  }
+
+  function downloadCsv() {
+    var r = range(), a = Math.min(r[0], r[1]), b = Math.max(r[0], r[1]), m = {};
+    D.f.forEach(function (x) { if (x[0] >= a && x[0] <= b && inF(x)) { var k = x[0] + '|' + x[1]; m[k] = (m[k] || 0) + x[5]; } });
+    var lines = ['日付,' + D.shops.map(function (s) { return '"' + s.replace(/"/g, '""') + '"'; }).join(',') + ',合計'];
+    for (var i = a; i <= b; i++) {
+      var row = [i2d(i)], t = 0;
+      D.shops.forEach(function (s, j) { var v = m[i + '|' + j] || 0; t += v; row.push(v); });
+      row.push(t); lines.push(row.join(','));
+    }
+    var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' });
+    var aEl = document.createElement('a'); aEl.href = URL.createObjectURL(blob);
+    aEl.download = 'sales_' + i2d(a) + '_' + i2d(b) + '.csv'; aEl.click();
+  }
+
+  fetch('data.json?t=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      D = d;
+      el('meta').textContent = '更新：' + D.updated + '　データ：' + jp(D.start) + '〜';
+      el('from').min = el('to').min = D.start; el('from').max = el('to').max = i2d(D.days - 1);
+      el('presets').innerHTML = PRESETS.map(function (p) { return '<button data-k="' + p[0] + '">' + p[1] + '</button>'; }).join('');
+      el('presets').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { setPreset(b.dataset.k); }); });
+      el('shop').innerHTML = '<option value="-1">すべて</option>' + D.shops.map(function (s, i) { return '<option value="' + i + '">' + esc(s) + '</option>'; }).join('');
+      el('brand').innerHTML = '<option value="-1">すべて</option>' + D.brands.map(function (s, i) { return '<option value="' + i + '">' + esc(s) + '</option>'; }).join('');
+      el('shop').addEventListener('change', function () { state.shop = +this.value; render(); });
+      el('brand').addEventListener('change', function () { state.brand = +this.value; render(); });
+      ['from', 'to'].forEach(function (id) { el(id).addEventListener('change', function () { state.preset = null; document.querySelectorAll('#presets button').forEach(function (b) { b.classList.remove('on'); }); render(); }); });
+      el('csv').addEventListener('click', downloadCsv);
+      setPreset('m');
+    })
+    .catch(function (e) { el('meta').textContent = 'データを読み込めませんでした（' + e.message + '）'; });
+})();
+</script>
+</body>
+</html>
