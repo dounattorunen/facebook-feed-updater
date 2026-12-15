@@ -25,7 +25,6 @@ from ne_common.products import page_id, site_ids  # noqa: E402
 from ranking.build_ranking import brand_of, clean_name  # noqa: E402
 
 JST = ZoneInfo("Asia/Tokyo")
-START = dt.date(2025, 11, 1)        # 前年同期と比べられるよう、1年以上前から持つ
 SALE_RATIO = 0.75
 NAME_SHOP = "10"                     # 商品名は本店の表記を優先
 
@@ -135,9 +134,11 @@ def main():
     a = ap.parse_args()
     now = dt.datetime.now(JST)
     end = now.date()                                   # 今日の途中までを含める
+    # 2年前の12月1日から持つ（「今年」の前年同期・前期間まで比べられるように。例：2026年なら2024-12-01〜）
+    start = dt.date(end.year - 2, 12, 1)
     cfg = yaml.safe_load(open(ROOT / "ranking" / "config.yaml", encoding="utf-8"))
-    rows = fetch_order_rows(None, START, end, extra=["goods_name", "subtotal", "display_price", "goods_tag"])
-    data = build(rows, shop_names(), site_ids(), cfg, fetch_variations(), fetch_stock(), START, end, now)
+    rows = fetch_order_rows(None, start, end, extra=["goods_name", "subtotal", "display_price", "goods_tag"])
+    data = build(rows, shop_names(), site_ids(), cfg, fetch_variations(), fetch_stock(), start, end, now)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
