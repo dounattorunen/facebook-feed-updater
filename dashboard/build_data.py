@@ -1,6 +1,6 @@
 """売上ダッシュボード用のデータ（data.json）を作る
 
-- ネクストエンジンの受注明細（キャンセル・削除を除く）を START から今日まで取り、日×店舗×商品で集計する
+- ネクストエンジンの受注明細（キャンセル・削除を除く）を2年前の12月1日から今日まで取り、日×店舗×商品で集計する
 - 売上 = 明細の小計（商品代のみ。送料・手数料は含まない）、日付 = 受注日
 - セール = 単価が定価（商品マスタ）の 75% 未満の明細（人気ランキングと同じ基準）
 - 色・サイズ = 商品ページの選択肢マスタ（商品コード = ページコード + 横軸(サイズ) + 縦軸(色)）
@@ -25,7 +25,6 @@ from ne_common.products import page_id, site_ids  # noqa: E402
 from ranking.build_ranking import brand_of, clean_name  # noqa: E402
 
 JST = ZoneInfo("Asia/Tokyo")
-START = dt.date(2025, 11, 1)        # 前年同期と比べられるよう、1年以上前から持つ
 SALE_RATIO = 0.75
 NAME_SHOP = "10"                     # 商品名は本店の表記を優先
 
@@ -135,9 +134,11 @@ def main():
     a = ap.parse_args()
     now = dt.datetime.now(JST)
     end = now.date()                                   # 今日の途中までを含める
+    # 2年前の12月1日から持つ（「今年」の前年同期・前期間まで比べられるように。例：2026年なら2024-12-01〜）
+    start = dt.date(end.year - 2, 12, 1)
     cfg = yaml.safe_load(open(ROOT / "ranking" / "config.yaml", encoding="utf-8"))
-    rows = fetch_order_rows(None, START, end, extra=["goods_name", "subtotal", "display_price", "goods_tag"])
-    data = build(rows, shop_names(), site_ids(), cfg, fetch_variations(), fetch_stock(), START, end, now)
+    rows = fetch_order_rows(None, start, end, extra=["goods_name", "subtotal", "display_price", "goods_tag"])
+    data = build(rows, shop_names(), site_ids(), cfg, fetch_variations(), fetch_stock(), start, end, now)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
