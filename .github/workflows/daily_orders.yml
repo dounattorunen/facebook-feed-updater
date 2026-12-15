@@ -3,6 +3,7 @@ name: 受注一覧CSVの自動送信
 on:
   schedule:
     # 前日分を毎朝送る。GitHub の予約実行は遅れ・抜けがあるので3回。送信済みの日は何もしない
+    # 日付をまたいで遅れても、直近3日の送っていない日をまとめて送るので抜けは出ない
     - cron: '40 19 * * *'   # 4:40（日本時間）
     - cron: '40 21 * * *'   # 6:40（日本時間）
     - cron: '40 22 * * *'   # 7:40（日本時間）
@@ -33,23 +34,7 @@ jobs:
           python-version: '3.11'
       - run: pip install -q requests pyyaml
 
-      - name: 送信済みか確認
-        id: check
-        run: |
-          DAY="${{ github.event.inputs.date }}"
-          if [ -z "$DAY" ]; then
-            DAY=$(TZ=Asia/Tokyo date -d yesterday +%F)
-            if grep -qx "$DAY" daily_orders/sent_days.txt 2>/dev/null; then echo "skip=1" >> $GITHUB_OUTPUT; echo "$DAY 分は送信済み"; fi
-          fi
-          echo "day=$DAY" >> $GITHUB_OUTPUT
-
-      - name: CSVを作る
-        id: build
-        if: steps.check.outputs.skip != '1'
-        run: python daily_orders/build_csv.py --date "${{ steps.check.outputs.day }}" --out /tmp/daily_orders
-
-      - name: メールで送る
-        if: steps.check.outputs.skip != '1'
+      - name: 送っていない日のCSVを作ってメールで送る（直近3日・古い順）
         env:
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
@@ -57,19 +42,17 @@ jobs:
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
           MAIL_TO: ${{ secrets.MAIL_TO }}
-        run: python daily_orders/send_mail.py "${{ steps.build.outputs.file }}" --day "${{ steps.check.outputs.day }}"
+        run: python daily_orders/run.py --date "${{ github.event.inputs.date }}"
 
       - name: 送信済みの日付を記録（日付だけ。中身は残さない）
-        if: steps.check.outputs.skip != '1'
+        if: always()
         run: |
           rm -rf /tmp/daily_orders
-          echo "${{ steps.check.outputs.day }}" >> daily_orders/sent_days.txt
-          sort -u daily_orders/sent_days.txt | tail -60 > /tmp/s && mv /tmp/s daily_orders/sent_days.txt
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
           git add daily_orders/sent_days.txt
           if ! git diff --staged --quiet; then
-            git commit -m "受注一覧CSV送信: ${{ steps.check.outputs.day }}"
+            git commit -m "受注一覧CSV送信の記録"
             for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
           fi
 
