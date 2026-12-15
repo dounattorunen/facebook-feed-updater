@@ -6,15 +6,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - name: 接続してフォルダ名の一覧を見る（書き込みはしない）
+      - name: 証明書の情報（発行元など）を見る
         env:
           H: ${{ secrets.CORP_FTP_SERVER }}
-          U: ${{ secrets.CORP_FTP_USERNAME }}
-          P: ${{ secrets.CORP_FTP_PASSWORD }}
         run: |
-          echo "== ログイン直後のフォルダ"
-          curl -sS --fail --ssl-reqd --connect-timeout 30 --list-only "ftp://$H/" --user "$U:$P" | head -50
-          for d in public_html htdocs web www; do
-            echo "== $d"
-            curl -sS --ssl-reqd --connect-timeout 30 --list-only "ftp://$H/$d/" --user "$U:$P" 2>&1 | head -20 || true
-          done
+          echo | openssl s_client -starttls ftp -connect "$H:21" -servername "$H" -showcerts 2>/dev/null > /tmp/c.txt || true
+          grep -E "^ *[0-9] s:|^ *i:|Verify return code|verify error" /tmp/c.txt | head
+          awk '/BEGIN CERT/,/END CERT/' /tmp/c.txt > /tmp/chain.pem
+          openssl x509 -in /tmp/chain.pem -noout -subject -issuer -dates -ext subjectAltName 2>/dev/null
+          openssl x509 -in /tmp/chain.pem -noout -text | grep -A2 "Authority Information Access" | head
