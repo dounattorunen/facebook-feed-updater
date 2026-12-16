@@ -33,10 +33,19 @@ def main():
     if not days:
         print("送っていない日はありません")
         return
+    # 朝の早い回（6時より前）で送れなかったときは、失敗にせず次の回（6:40）に任せる。
+    # GitHub の実行環境のIPがメールサーバー側の迷惑メール対策の一覧に載っていて断られることがあるため。
+    # 6時以降の回・手動での送り直しで送れなかったときは、失敗として GitHub から通知が届く。
+    early = not a.date and dt.datetime.now(JST).hour < 6
     for d in days:
         subprocess.run([sys.executable, str(HERE / "build_csv.py"), "--date", str(d), "--out", a.out], check=True)
-        subprocess.run([sys.executable, str(HERE / "send_mail.py"), f"{a.out}/ne_orders_{d:%Y%m%d}.csv", "--day", str(d)],
-                       check=True)
+        r = subprocess.run([sys.executable, str(HERE / "send_mail.py"), f"{a.out}/ne_orders_{d:%Y%m%d}.csv",
+                            "--day", str(d)])
+        if r.returncode != 0:
+            if early:
+                print(f"{d} 分は送れなかったので、次の回で送ります")
+                return
+            sys.exit(r.returncode)
         sent.add(str(d))
         SENT.write_text("\n".join(sorted(sent)[-60:]) + "\n")
 
