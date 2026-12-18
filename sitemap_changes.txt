@@ -8,3 +8,8 @@
 2026-12-01 18:49 削除 1 / 追加 1
   - https://www.bath-ec.com/fs/bath/274285
   + https://www.bath-ec.com/fs/bath/674286
+2026-12-18 18:10 削除 4 / 追加 0
+  - https://www.bath-ec.com/fs/bath/235252
+  - https://www.bath-ec.com/fs/bath/244282
+  - https://www.bath-ec.com/fs/bath/435202
+  - https://www.bath-ec.com/fs/bath/074206
