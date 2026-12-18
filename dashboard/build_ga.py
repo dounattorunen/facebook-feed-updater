@@ -90,6 +90,10 @@ def build():
     # 1) 日別の全体
     data["daily"] = fmt_date(run(c, ["date"], base, start_long, end))
 
+    # 1b) 直近28日・前28日の合計（セッション・ユーザーは日別を足すと期間の値とずれるので、期間で取り直す）
+    data["period"] = {key: (run(c, [], base, s, e) or [{}])[0]
+                      for key, (s, e) in {"cur": (cur_s, cur_e), "prev": (prv_s, prv_e)}.items()}
+
     # 2) 日別 × デバイス
     data["daily_device"] = fmt_date(run(c, ["date", "deviceCategory"],
                                         ["sessions", "ecommercePurchases", "purchaseRevenue"], start_mid, end))
@@ -121,6 +125,9 @@ def build():
     # 6) LINE ID連携の流れ（日別のユーザー数）
     data["line_idlink"] = fmt_date(run(c, ["date", "pagePath"], ["activeUsers", "screenPageViews"], start_mid, end,
                                        flt=in_list("pagePath", LINE_PAGES)))
+    # 完了率は期間のユーザー数で見る（日別のユーザー数を足すと、何日も来た人を重ねて数えてしまう）
+    data["line_idlink_period"] = {key: run(c, ["pagePath"], ["activeUsers"], s, e, flt=in_list("pagePath", LINE_PAGES))
+                                  for key, (s, e) in {"cur": (cur_s, cur_e), "prev": (prv_s, prv_e)}.items()}
     data["line_idlink_landing_source"] = run(
         c, ["sessionSourceMedium"], ["sessions", "newUsers"], cur_s, cur_e,
         flt=eq("landingPage", "/fs/bath/LineIdLink.html"), order_metric="sessions", limit=30)
