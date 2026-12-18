@@ -1,0 +1,29 @@
+name: （試験）GA4データ取得の確認
+# ga-period-probe ブランチに push したときだけ動く。本番・FTP・ネクストエンジンには触らない。
+# 結果は暗号化し、1日で消える成果物（artifact）にする。リポジトリには保存しない。ログに数字は出さない。
+on:
+  push:
+    branches: [ga-period-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q google-analytics-data
+      - name: GA4 から取得（ログには出さない）
+        env:
+          GA4_SA_KEY: ${{ secrets.GA4_SA_KEY }}
+        run: |
+          python dashboard/build_ga.py --out /tmp/ga.json > /tmp/ga_log.txt 2>&1 && echo "取得できました" || echo "失敗しました"
+          mkdir /tmp/pack && cp /tmp/ga_log.txt /tmp/pack/ && { [ -f /tmp/ga.json ] && cp /tmp/ga.json /tmp/pack/ || true; }
+          tar czf /tmp/pack.tgz -C /tmp/pack .
+          mkdir /tmp/out && openssl cms -encrypt -binary -aes256 -in /tmp/pack.tgz -out /tmp/out/ga.enc -outform DER dashboard/_ga_probe_cert.pem
+          rm -rf /tmp/pack /tmp/pack.tgz /tmp/ga.json /tmp/ga_log.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ga-enc
+          path: /tmp/out/ga.enc
+          retention-days: 1
