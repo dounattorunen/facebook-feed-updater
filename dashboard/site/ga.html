@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>サイト分析（GA4）｜バス・コーポレーション</title>
+<script src="chart.umd.min.js"></script>
+<style>
+:root{--ink:#222;--sub:#666;--line:#e2e2e2;--bg:#f6f6f4;--card:#fff;--up:#1a7f37;--down:#c0392b;--accent:#2f5d8a;--prev:#b9b9b9;--warn:#fff6dd;--bad:#fdecea}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;font-size:15px;line-height:1.6}
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline}
+header h1{margin:0;font-size:20px}
+header .meta{color:var(--sub);font-size:13px}
+nav.tabs a{display:inline-block;padding:4px 12px;border:1px solid #bbb;border-radius:16px;margin-right:6px;color:var(--ink);text-decoration:none;font-size:14px}
+nav.tabs a.on{background:var(--accent);border-color:var(--accent);color:#fff}
+main{max-width:1240px;margin:0 auto;padding:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.panel h2{margin:0 0 12px;font-size:17px}
+.panel h2 small{font-weight:normal;color:var(--sub);font-size:13px;margin-left:8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:12px}
+.kpi .lb{font-size:13px;color:var(--sub)}
+.kpi .v{font-size:26px;font-weight:bold;margin:2px 0 4px;white-space:nowrap}
+.kpi .cmp{font-size:13px;color:var(--sub)}
+.up{color:var(--up);font-weight:bold}.down{color:var(--down);font-weight:bold}
+.chartbox{position:relative;height:300px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{background:#fafafa;font-weight:normal;color:var(--sub);font-size:13px;position:sticky;top:0;cursor:pointer}
+td.l,th.l{text-align:left;white-space:normal;word-break:break-all}
+.tablewrap{overflow-x:auto;max-height:520px;overflow-y:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.note{font-size:12px;color:var(--sub);margin-top:8px}
+.alerts li{margin:4px 0}
+.alerts .bad{background:var(--bad);padding:2px 6px;border-radius:4px}
+.alerts .warn{background:var(--warn);padding:2px 6px;border-radius:4px}
+tr.bad td{background:var(--bad)}tr.warn td{background:var(--warn)}
+.funnel{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.funnel .st{border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:150px}
+.funnel .st b{font-size:22px;display:block}
+.funnel .arr{color:var(--sub)}
+</style>
+</head>
+<body>
+<header>
+  <h1>サイト分析（GA4）</h1>
+  <nav class="tabs"><a href="./">売上</a><a href="ga.html" class="on">サイト分析</a></nav>
+  <span class="meta" id="meta">読み込み中…</span>
+</header>
+<main>
+  <section class="panel">
+    <h2>直近28日<small id="kpiSub"></small></h2>
+    <div class="kpis" id="kpis"></div>
+    <div class="note">GAの購入数・売上はGAの計測値です。売上の正はネクストエンジン（売上タブ）で、数字は一致しません。</div>
+  </section>
+
+  <section class="panel">
+    <h2>今日の確認事項<small>自動で拾った注意点</small></h2>
+    <ul class="alerts" id="alerts"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>日別の推移<small>直近120日</small></h2>
+    <div class="chartbox"><canvas id="daily"></canvas></div>
+  </section>
+
+  <section class="panel">
+    <h2>参照元/メディア別<small>直近28日と前28日。1セッションあたり売上で広告の質を見る</small></h2>
+    <div class="tablewrap"><table id="src"></table></div>
+    <div class="note">見出しを押すと並べ替えます。セッション300以上で購入0件は赤。</div>
+  </section>
+
+  <section class="panel">
+    <h2>LINE ID連携の流れ<small>期間のユーザー数</small></h2>
+    <div id="line"></div>
+    <div class="note">完了率＝完了ページのユーザー数 ÷ 連携ページのユーザー数。ログイン中の人はログイン画面を通らないので、完了がログインより多くなります。</div>
+  </section>
+
+  <div class="two">
+    <section class="panel">
+      <h2>ランディングページ<small>直近28日・上位50</small></h2>
+      <div class="tablewrap"><table id="landing"></table></div>
+      <div class="note">セッション200以上で購入0件は赤。</div>
+    </section>
+    <section class="panel">
+      <h2>見られているのに売れていない商品<small>閲覧300以上・購入0</small></h2>
+      <div class="tablewrap"><table id="items"></table></div>
+    </section>
+  </div>
+
+  <div class="two">
+    <section class="panel">
+      <h2>サイト内検索で0件だった語句<small>直近28日</small></h2>
+      <div class="tablewrap"><table id="nores"></table></div>
+    </section>
+    <section class="panel">
+      <h2>イベント<small>計測漏れ・急な増減の確認</small></h2>
+      <div class="tablewrap"><table id="events"></table></div>
+      <div class="note">前28日から50%以上増減したものに色を付けています。</div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>重複しているURL<small>末尾の「/」違いなど</small></h2>
+    <div class="tablewrap"><table id="dups"></table></div>
+  </section>
+</main>
+<script>
+const N = v => (v == null || isNaN(v)) ? '–' : Math.round(v).toLocaleString('ja-JP');
+const Y = v => '¥' + N(v);
+const P = (v, d = 2) => (v == null || !isFinite(v)) ? '–' : (v * 100).toFixed(d) + '%';
+const chg = (a, b) => (!b) ? '' : (() => { const r = a / b - 1; return `<span class="${r >= 0 ? 'up' : 'down'}">${r >= 0 ? '+' : ''}${(r * 100).toFixed(1)}%</span>`; })();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+function table(el, cols, rows, rowClass) {
+  let sortKey = null, asc = false;
+  const draw = () => {
+    const rs = rows.slice();
+    if (sortKey != null) rs.sort((a, b) => { const x = cols[sortKey].v(a), y = cols[sortKey].v(b); return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); });
+    el.innerHTML = '<tr>' + cols.map((c, i) => `<th class="${c.l ? 'l' : ''}" data-i="${i}">${c.h}</th>`).join('') + '</tr>' +
+      rs.map(r => `<tr class="${rowClass ? rowClass(r) : ''}">` + cols.map(c => `<td class="${c.l ? 'l' : ''}">${c.f ? c.f(r) : esc(c.v(r))}</td>`).join('') + '</tr>').join('');
+    el.querySelectorAll('th').forEach(th => th.onclick = () => { const i = +th.dataset.i; if (sortKey === i) asc = !asc; else { sortKey = i; asc = false; } draw(); });
+  };
+  draw();
+}
+
+fetch('ga.json?t=' + Date.now(), {credentials: 'same-origin', cache: 'no-store'}).then(r => r.json()).then(d => {
+  document.getElementById('meta').textContent = `更新：${d.generated_at.replace('T', ' ')}　データ：${d.range.to} まで`;
+  const c = d.period.cur, p = d.period.prev;
+  document.getElementById('kpiSub').textContent = `${d.range.cur[0]}〜${d.range.cur[1]}（前28日：${d.range.prev[0]}〜${d.range.prev[1]}）`;
+  const k = [
+    ['セッション', N(c.sessions), chg(c.sessions, p.sessions)],
+    ['購入数（GA）', N(c.ecommercePurchases), chg(c.ecommercePurchases, p.ecommercePurchases)],
+    ['購入率', P(c.ecommercePurchases / c.sessions), '前28日 ' + P(p.ecommercePurchases / p.sessions)],
+    ['売上（GA）', Y(c.purchaseRevenue), chg(c.purchaseRevenue, p.purchaseRevenue)],
+    ['1セッションあたり売上', Y(c.purchaseRevenue / c.sessions), '前28日 ' + Y(p.purchaseRevenue / p.sessions)],
+    ['エンゲージメント率', P(c.engagedSessions / c.sessions, 1), '前28日 ' + P(p.engagedSessions / p.sessions, 1)],
+  ];
+  document.getElementById('kpis').innerHTML = k.map(x => `<div class="kpi"><div class="lb">${x[0]}</div><div class="v">${x[1]}</div><div class="cmp">${x[2]}</div></div>`).join('');
+
+  // 日別
+  const daily = d.daily.slice().sort((a, b) => a.date < b.date ? -1 : 1);
+  const recent = daily.filter(r => r.date >= d.range.detail_from);
+  new Chart(document.getElementById('daily'), {
+    data: {labels: recent.map(r => r.date.slice(5)), datasets: [
+      {type: 'bar', label: 'セッション', data: recent.map(r => r.sessions), backgroundColor: '#c9d6e3', yAxisID: 'y'},
+      {type: 'line', label: '購入数（GA）', data: recent.map(r => r.ecommercePurchases), borderColor: '#2f5d8a', backgroundColor: '#2f5d8a', pointRadius: 0, tension: .2, yAxisID: 'y2'}]},
+    options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+      scales: {y: {position: 'left', title: {display: true, text: 'セッション'}}, y2: {position: 'right', grid: {drawOnChartArea: false}, title: {display: true, text: '購入数'}}}}
+  });
+
+  // 注意点
+  const al = [];
+  const last = daily[daily.length - 1];
+  const avg28 = c.ecommercePurchases / 28;
+  if (last && last.ecommercePurchases < avg28 / 2) al.push(['bad', `前日（${last.date}）の購入数が ${N(last.ecommercePurchases)} 件で、28日平均（${avg28.toFixed(1)}件）の半分を下回っています。カートや購入計測の不具合がないか確認してください。`]);
+  if (last && last.sessions < (c.sessions / 28) / 2) al.push(['bad', `前日のセッションが28日平均の半分を下回っています。タグの消失がないか確認してください。`]);
+  if (!c.addToCarts) al.push(['warn', 'カート投入（add_to_cart）が計測されていません。商品ページ → カートの離脱が見えない状態です。']);
+  const nonPurchaseKey = d.key_events.filter(e => e.eventName !== 'purchase' && e.keyEvents > 0);
+  if (nonPurchaseKey.length) al.push(['warn', `キーイベントに購入以外（${nonPurchaseKey.map(e => esc(e.eventName)).join('、')}）が入っています。Google広告の入札に使っていないか確認してください。`]);
+  const pairs = (() => { const m = {}; d.pages.forEach(r => m[r.pagePath] = r); return d.pages.filter(r => r.pagePath.endsWith('/') && r.pagePath.length > 1 && m[r.pagePath.slice(0, -1)]).length; })();
+  if (pairs) al.push(['warn', `末尾の「/」違いで重複しているURLが ${pairs} 組あります（下の表）。`]);
+  document.getElementById('alerts').innerHTML = al.length ? al.map(a => `<li><span class="${a[0]}">${a[1]}</span></li>`).join('') : '<li>大きな異常はありません。</li>';
+
+  // 参照元/メディア
+  const agg = rows => { const m = {}; rows.forEach(r => { const key = r.sessionSource + ' / ' + r.sessionMedium; const o = m[key] || (m[key] = {k: key, s: 0, e: 0, pu: 0, rv: 0}); o.s += r.sessions; o.e += r.engagedSessions; o.pu += r.ecommercePurchases; o.rv += r.purchaseRevenue; }); return m; };
+  const sc = agg(d.campaign.cur), sp = agg(d.campaign.prev);
+  const srows = Object.values(sc).filter(r => r.s >= 50).map(r => ({...r, ps: (sp[r.k] || {}).s || 0, prv: (sp[r.k] || {}).rv || 0}));
+  table(document.getElementById('src'), [
+    {h: '参照元 / メディア', l: 1, v: r => r.k},
+    {h: 'セッション', v: r => r.s, f: r => N(r.s)},
+    {h: '前28日比', v: r => r.ps ? r.s / r.ps : 0, f: r => chg(r.s, r.ps)},
+    {h: 'エンゲージ率', v: r => r.e / r.s, f: r => P(r.e / r.s, 1)},
+    {h: '購入', v: r => r.pu, f: r => N(r.pu)},
+    {h: '購入率', v: r => r.pu / r.s, f: r => P(r.pu / r.s)},
+    {h: '売上（GA）', v: r => r.rv, f: r => Y(r.rv)},
+    {h: '1セッション売上', v: r => r.rv / r.s, f: r => Y(r.rv / r.s)},
+    {h: '前28日', v: r => r.ps ? r.prv / r.ps : 0, f: r => r.ps ? Y(r.prv / r.ps) : '–'},
+  ], srows.sort((a, b) => b.s - a.s), r => (r.s >= 300 && r.pu === 0) ? 'bad' : '');
+
+  // LINE ID連携
+  const lp = rows => { const m = {}; rows.forEach(r => m[r.pagePath] = r.activeUsers); return m; };
+  const lc = lp(d.line_idlink_period.cur), lv = lp(d.line_idlink_period.prev);
+  const L = '/fs/bath/LineIdLink.html', LI = '/fs/bath/LineIdLinkLogin.html', LC = '/fs/bath/LineIdLinkComplete.html';
+  document.getElementById('line').innerHTML = `<div class="funnel">
+    <div class="st">連携ページ<b>${N(lc[L])}</b><span class="note">前28日 ${N(lv[L])}</span></div><span class="arr">→</span>
+    <div class="st">会員ログイン<b>${N(lc[LI])}</b><span class="note">前28日 ${N(lv[LI])}</span></div><span class="arr">→</span>
+    <div class="st">連携完了<b>${N(lc[LC])}</b><span class="note">前28日 ${N(lv[LC])}</span></div>
+    <div class="st">完了率<b>${P((lc[LC] || 0) / (lc[L] || 1), 1)}</b><span class="note">前28日 ${P((lv[LC] || 0) / (lv[L] || 1), 1)}</span></div></div>`;
+
+  // ランディング
+  table(document.getElementById('landing'), [
+    {h: 'ページ', l: 1, v: r => r.landingPage},
+    {h: 'セッション', v: r => r.sessions, f: r => N(r.sessions)},
+    {h: 'エンゲージ率', v: r => r.engagedSessions / r.sessions, f: r => P(r.engagedSessions / r.sessions, 1)},
+    {h: '購入', v: r => r.ecommercePurchases, f: r => N(r.ecommercePurchases)},
+    {h: '購入率', v: r => r.ecommercePurchases / r.sessions, f: r => P(r.ecommercePurchases / r.sessions)},
+  ], d.landing.cur.slice(0, 50), r => (r.sessions >= 200 && r.ecommercePurchases === 0) ? 'bad' : '');
+
+  // 商品（ID単位でまとめる）
+  const im = {}; d.items.forEach(r => { const o = im[r.itemId] || (im[r.itemId] = {id: r.itemId, name: r.itemName, v: 0, pu: 0}); o.v += r.itemsViewed; o.pu += r.itemsPurchased; });
+  table(document.getElementById('items'), [
+    {h: '品番', v: r => r.id},
+    {h: '商品名', l: 1, v: r => r.name.replace(/[※/].*$/, '')},
+    {h: '閲覧', v: r => r.v, f: r => N(r.v)},
+  ], Object.values(im).filter(r => r.v >= 300 && r.pu === 0).sort((a, b) => b.v - a.v));
+
+  // 0件検索
+  table(document.getElementById('nores'), [
+    {h: '検索語', l: 1, v: r => r.searchTerm},
+    {h: '回数', v: r => r.eventCount, f: r => N(r.eventCount)},
+  ], d.search_terms.filter(r => r.eventName === 'search_no_results').slice(0, 100));
+
+  // イベント
+  const ep = {}; d.events.prev.forEach(r => ep[r.eventName] = r.eventCount);
+  const erows = d.events.cur.map(r => ({n: r.eventName, c: r.eventCount, p: ep[r.eventName] || 0}));
+  d.events.prev.forEach(r => { if (!erows.find(x => x.n === r.eventName)) erows.push({n: r.eventName, c: 0, p: r.eventCount}); });
+  table(document.getElementById('events'), [
+    {h: 'イベント', l: 1, v: r => r.n},
+    {h: '直近28日', v: r => r.c, f: r => N(r.c)},
+    {h: '前28日', v: r => r.p, f: r => N(r.p)},
+    {h: '増減', v: r => r.p ? r.c / r.p : 0, f: r => r.p ? chg(r.c, r.p) : (r.c ? '新規' : '')},
+  ], erows, r => (r.p && (r.c / r.p < .5)) ? 'bad' : (r.p && r.c / r.p > 1.5) ? 'warn' : '');
+
+  // 重複URL
+  const pm = {}; d.pages.forEach(r => pm[r.pagePath] = r);
+  const drows = d.pages.filter(r => r.pagePath.endsWith('/') && r.pagePath.length > 1 && pm[r.pagePath.slice(0, -1)]).map(r => ({a: r.pagePath, av: r.screenPageViews, bv: pm[r.pagePath.slice(0, -1)].screenPageViews}));
+  table(document.getElementById('dups'), [
+    {h: '「/」あり', l: 1, v: r => r.a}, {h: '表示', v: r => r.av, f: r => N(r.av)},
+    {h: '「/」なし', l: 1, v: r => r.a.slice(0, -1)}, {h: '表示', v: r => r.bv, f: r => N(r.bv)},
+  ], drows);
+}).catch(e => { document.getElementById('meta').textContent = 'データを読み込めませんでした'; });
+</script>
+</body>
+</html>
