@@ -20,6 +20,8 @@
   ev    : [d, イベント番号, 回数]                                                    名前は dict.ev
   nores : [d, 検索語番号, 回数]（0件ヒットの検索）                                     名前は dict.q
   line  : [d, ページ番号, セッション, 表示回数]（LINE ID連携の3ページ）                  名前は dict.line
+  lineitem : [d, 参照元/メディア/キャンペーン の番号（dict.src と共通）, 商品番号（dict.li）, 購入点数, 売上]
+             LINE（参照元 line）から来たセッションで売れた商品。月ごとのLINE配信実績の共有用
 
 使い方: python dashboard/build_ga.py --out /tmp/site/ga.json
 """
@@ -111,7 +113,7 @@ def build():
     data = {"v": 2, "generated_at": dt.datetime.now(JST).isoformat(timespec="minutes"), "property": PROPERTY,
             "range": {"from": str(start), "detail_from": str(det), "heavy_from": str(hvy), "to": str(end)},
             "note": "GAの売上・購入数はGAの計測値（ネクストエンジンの売上とは一致しない）"}
-    dic = {k: Dic() for k in ["src", "ch", "dev", "lp", "ev", "q", "line"]}
+    dic = {k: Dic() for k in ["src", "ch", "dev", "lp", "ev", "q", "line", "li"]}
 
     # 全体の日別
     data["daily"] = sorted([di(r[0])] + r[1:] for r in run(
@@ -167,6 +169,17 @@ def build():
     data["line"] = [[di(r[0]), dic["line"](r[1])] + r[2:] for r in run(
         c, ["date", "pagePath"], ["sessions", "screenPageViews"], det, end, flt=in_list("pagePath", LINE_PAGES))]
 
+    # LINE配信ごとに売れた商品（参照元が line のセッションだけ。商品名はセール文言を含むので画面で整える）
+    li_names = {}
+    rows = run(c, ["date", "sessionSource", "sessionMedium", "sessionCampaignName", "itemId", "itemName"],
+               ["itemsPurchased", "itemRevenue"], det, end, flt=eq("sessionSource", "line"))
+    data["lineitem"] = []
+    for r in rows:
+        if not r[6] and not r[7]:
+            continue
+        li_names.setdefault(r[4], r[5])
+        data["lineitem"].append([di(r[0]), dic["src"](f"{r[1]} / {r[2]} / {r[3]}"), dic["li"](r[4]), r[6], r[7]])
+
     # 期間を選べない参考情報（直近28日）
     cur_s = end - dt.timedelta(days=27)
     data["key_events"] = run(c, ["eventName"], ["keyEvents"], cur_s, end, order_metric="keyEvents")
@@ -175,6 +188,7 @@ def build():
 
     data["dict"] = {k: v.names for k, v in dic.items()}
     data["dict"]["item"] = data_item_names
+    data["dict"]["li"] = [[k, li_names.get(k, "")] for k in dic["li"].names]
     return data
 
 
