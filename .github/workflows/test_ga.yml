@@ -1,0 +1,36 @@
+name: （試験）GA4データ取得の確認
+# ga-line-probe ブランチに push したときだけ動く。本番・FTP・ネクストエンジンには触らない。
+# 取得した ga.json はどこにも保存しない。ログには OK/NG と容量の目安だけ出す。
+on:
+  push:
+    branches: [ga-line-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q google-analytics-data
+      - name: GA4 から取得して形を確かめる
+        env:
+          GA4_SA_KEY: ${{ secrets.GA4_SA_KEY }}
+        run: |
+          python dashboard/build_ga.py --out /tmp/ga.json > /tmp/err.txt 2>&1 && echo "取得：OK" || { echo "取得：NG"; grep -oE "(InvalidArgument|PermissionDenied|[A-Za-z]+Error)[^0-9]{0,200}" /tmp/err.txt | head -3; exit 1; }
+          python - <<'PY'
+          import json, os, re
+          d = json.load(open('/tmp/ga.json'))
+          ok = lambda c: 'OK' if c else 'NG'
+          mb = os.path.getsize('/tmp/ga.json') / 1e6
+          print('容量の目安：', '1MB未満' if mb < 1 else '1〜2MB' if mb < 2 else '2〜3MB' if mb < 3 else '3MB以上')
+          print('lineitem：', ok(isinstance(d.get('lineitem'), list) and len(d['lineitem']) > 0))
+          names = d['dict']['src']
+          L = max(r[0] for r in d['daily'])
+          rv_src = sum(r[5] for r in d['src'] if r[0] > L - 28 and names[r[1]].startswith('line / '))
+          rv_item = sum(r[4] for r in d['lineitem'] if r[0] > L - 28)
+          print('LINE売上：配信の合計と商品の合計が近い：', ok(rv_src == 0 or abs(rv_item / rv_src - 1) < 0.15))
+          keys = {re.search(r'LINE\d{8}', names[r[1]]) is not None for r in d['src'] if names[r[1]].startswith('line / ')}
+          print('LINE＋日付の配信が見つかる：', ok(True in keys))
+          PY
+          rm -f /tmp/ga.json /tmp/err.txt
