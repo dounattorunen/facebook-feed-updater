@@ -2,8 +2,24 @@
 
 - GA4 Data API（プロパティ 262596083 = www.bath-ec.com）から取得する
 - 認証はサービスアカウント（環境変数 GA4_SA_KEY に鍵の JSON をそのまま入れる）
+- 画面で期間を自由に選べるよう、どの表も「日別」で持つ（期間の合計は画面で足す）
+  - 全体の日別：2年前の12月1日から（前年同期と比べるため。売上ダッシュボードと同じ）
+  - 参照元・チャネル・デバイス・イベント・検索語・LINE ID連携：約13か月（DETAIL_DAYS）
+  - ランディングページ・商品：約6か月（HEAVY_DAYS。行数が多いため上位だけ）
+- ユーザー数は日別を足すと重なって数えてしまうので持たない（セッション・表示回数で見る）
 - 売上の正はネクストエンジン（data.json）。GA の売上・購入数は「GA計測値」として別に扱う
-- 個人情報は取得しない。このリポジトリは公開なので、数字はログに出さない
+- 個人情報は取得しない。このリポジトリは公開なので、数字・件数はログに出さない
+
+形式（容量を抑えるため配列で持つ。d = from からの日数）
+  daily : [d, セッション, エンゲージ, 購入, 売上, カート投入, 購入手続き, 新規ユーザー]
+  src   : [d, 参照元/メディア/キャンペーン の番号, セッション, エンゲージ, 購入, 売上]   名前は dict.src
+  ch    : [d, チャネル番号, セッション, 購入, 売上]                                    名前は dict.ch
+  dev   : [d, デバイス番号, セッション, 購入, 売上]                                    名前は dict.dev
+  lp    : [d, ランディング番号, セッション, エンゲージ, 購入, 売上]                     名前は dict.lp
+  item  : [d, 商品番号, 閲覧, 購入点数, 売上]                                        dict.item = [[ID, 名前]]
+  ev    : [d, イベント番号, 回数]                                                    名前は dict.ev
+  nores : [d, 検索語番号, 回数]（0件ヒットの検索）                                     名前は dict.q
+  line  : [d, ページ番号, セッション, 表示回数]（LINE ID連携の3ページ）                  名前は dict.line
 
 使い方: python dashboard/build_ga.py --out /tmp/site/ga.json
 """
@@ -22,7 +38,12 @@ from google.oauth2 import service_account
 
 PROPERTY = "properties/262596083"
 JST = ZoneInfo("Asia/Tokyo")
+DETAIL_DAYS = 400
+HEAVY_DAYS = 184
+TOP_LP = 150
+TOP_ITEM = 400
 LINE_PAGES = ["/fs/bath/LineIdLink.html", "/fs/bath/LineIdLinkLogin.html", "/fs/bath/LineIdLinkComplete.html"]
+PAGE = 100000
 
 
 def client():
@@ -32,125 +53,128 @@ def client():
     return BetaAnalyticsDataClient(credentials=cred)
 
 
-def run(c, dims, mets, start, end, flt=None, order_metric=None, limit=100000):
-    req = RunReportRequest(
-        property=PROPERTY,
-        dimensions=[Dimension(name=d) for d in dims],
-        metrics=[Metric(name=m) for m in mets],
-        date_ranges=[DateRange(start_date=str(start), end_date=str(end))],
-        dimension_filter=flt,
-        limit=limit,
-        order_bys=[OrderBy(metric=OrderBy.MetricOrderBy(metric_name=order_metric), desc=True)] if order_metric else None,
-    )
-    res = c.run_report(req)
-    out = []
-    for r in res.rows:
-        row = {d: v.value for d, v in zip(dims, r.dimension_values)}
-        for m, v in zip(mets, r.metric_values):
-            x = float(v.value or 0)
-            row[m] = int(x) if x.is_integer() else round(x, 2)
-        out.append(row)
-    return out
-
-
-def eq(field, value):
-    return FilterExpression(filter=Filter(field_name=field, string_filter=Filter.StringFilter(value=value)))
+def run(c, dims, mets, start, end, flt=None, order_metric=None, limit=None):
+    """行をすべて取る（limit を指定したときは上位だけ）"""
+    out, offset = [], 0
+    while True:
+        req = RunReportRequest(
+            property=PROPERTY,
+            dimensions=[Dimension(name=d) for d in dims],
+            metrics=[Metric(name=m) for m in mets],
+            date_ranges=[DateRange(start_date=str(start), end_date=str(end))],
+            dimension_filter=flt,
+            limit=min(limit or PAGE, PAGE),
+            offset=offset,
+            order_bys=[OrderBy(metric=OrderBy.MetricOrderBy(metric_name=order_metric), desc=True)] if order_metric else None,
+        )
+        res = c.run_report(req)
+        for r in res.rows:
+            row = [v.value for v in r.dimension_values]
+            for v in r.metric_values:
+                x = float(v.value or 0)
+                row.append(int(x) if x.is_integer() else round(x, 2))
+            out.append(row)
+        offset += len(res.rows)
+        if limit or not res.rows or offset >= res.row_count:
+            return out
 
 
 def in_list(field, values):
     return FilterExpression(filter=Filter(field_name=field, in_list_filter=Filter.InListFilter(values=values)))
 
 
-def fmt_date(rows):
-    for r in rows:
-        if "date" in r:
-            d = r["date"]
-            r["date"] = f"{d[:4]}-{d[4:6]}-{d[6:]}"
-    return rows
+def eq(field, value):
+    return FilterExpression(filter=Filter(field_name=field, string_filter=Filter.StringFilter(value=value)))
+
+
+class Dic:
+    """名前 → 番号（ga.json の dict に入れる）"""
+    def __init__(self):
+        self.names, self.idx = [], {}
+
+    def __call__(self, name):
+        if name not in self.idx:
+            self.idx[name] = len(self.names)
+            self.names.append(name)
+        return self.idx[name]
 
 
 def build():
     c = client()
     today = dt.datetime.now(JST).date()
-    end = today - dt.timedelta(days=1)                    # 前日まで（当日は途中なので入れない）
-    start_long = dt.date(today.year - 2, 12, 1)          # 売上ダッシュボードと同じく2年前の12月1日から
-    start_mid = end - dt.timedelta(days=119)              # 参照元・LINE連携などの日別は120日分
-    cur_s, cur_e = end - dt.timedelta(days=27), end       # 直近28日
-    prv_s, prv_e = cur_s - dt.timedelta(days=28), cur_s - dt.timedelta(days=1)
+    end = today - dt.timedelta(days=1)                       # 前日まで（当日は途中なので入れない）
+    start = dt.date(today.year - 2, 12, 1)                  # 2年前の12月1日から
+    det = max(start, end - dt.timedelta(days=DETAIL_DAYS - 1))
+    hvy = max(start, end - dt.timedelta(days=HEAVY_DAYS - 1))
+    di = lambda s: (dt.date(int(s[:4]), int(s[4:6]), int(s[6:])) - start).days   # noqa: E731
 
-    base = ["sessions", "engagedSessions", "totalUsers", "newUsers", "ecommercePurchases", "purchaseRevenue",
-            "addToCarts", "checkouts"]
-
-    data = {"generated_at": dt.datetime.now(JST).isoformat(timespec="minutes"),
-            "property": PROPERTY,
-            "range": {"daily_from": str(start_long), "detail_from": str(start_mid), "to": str(end),
-                      "cur": [str(cur_s), str(cur_e)], "prev": [str(prv_s), str(prv_e)]},
+    data = {"v": 2, "generated_at": dt.datetime.now(JST).isoformat(timespec="minutes"), "property": PROPERTY,
+            "range": {"from": str(start), "detail_from": str(det), "heavy_from": str(hvy), "to": str(end)},
             "note": "GAの売上・購入数はGAの計測値（ネクストエンジンの売上とは一致しない）"}
+    dic = {k: Dic() for k in ["src", "ch", "dev", "lp", "ev", "q", "line"]}
 
-    # 1) 日別の全体
-    data["daily"] = fmt_date(run(c, ["date"], base, start_long, end))
+    # 全体の日別
+    data["daily"] = sorted([di(r[0])] + r[1:] for r in run(
+        c, ["date"], ["sessions", "engagedSessions", "ecommercePurchases", "purchaseRevenue", "addToCarts",
+                      "checkouts", "newUsers"], start, end))
 
-    # 1b) 直近28日・前28日の合計（セッション・ユーザーは日別を足すと期間の値とずれるので、期間で取り直す）
-    data["period"] = {key: (run(c, [], base, s, e) or [{}])[0]
-                      for key, (s, e) in {"cur": (cur_s, cur_e), "prev": (prv_s, prv_e)}.items()}
+    # 参照元/メディア/キャンペーン（日別）
+    data["src"] = [[di(r[0]), dic["src"](f"{r[1]} / {r[2]} / {r[3]}")] + r[4:] for r in run(
+        c, ["date", "sessionSource", "sessionMedium", "sessionCampaignName"],
+        ["sessions", "engagedSessions", "ecommercePurchases", "purchaseRevenue"], det, end)]
 
-    # 2) 日別 × デバイス
-    data["daily_device"] = fmt_date(run(c, ["date", "deviceCategory"],
-                                        ["sessions", "ecommercePurchases", "purchaseRevenue"], start_mid, end))
+    # チャネル・デバイス（日別）
+    data["ch"] = [[di(r[0]), dic["ch"](r[1])] + r[2:] for r in run(
+        c, ["date", "sessionDefaultChannelGroup"], ["sessions", "ecommercePurchases", "purchaseRevenue"], det, end)]
+    data["dev"] = [[di(r[0]), dic["dev"](r[1])] + r[2:] for r in run(
+        c, ["date", "deviceCategory"], ["sessions", "ecommercePurchases", "purchaseRevenue"], det, end)]
 
-    # 3) 日別 × チャネル
-    data["daily_channel"] = fmt_date(run(c, ["date", "sessionDefaultChannelGroup"],
-                                         ["sessions", "ecommercePurchases", "purchaseRevenue"], start_mid, end))
+    # ランディングページ（6か月の上位だけ、日別）
+    top_lp = [r[0] for r in run(c, ["landingPage"], ["sessions"], hvy, end, order_metric="sessions", limit=TOP_LP)]
+    data["lp"] = [[di(r[0]), dic["lp"](r[1])] + r[2:] for r in run(
+        c, ["date", "landingPage"], ["sessions", "engagedSessions", "ecommercePurchases", "purchaseRevenue"],
+        hvy, end, flt=in_list("landingPage", top_lp))]
 
-    # 4) 日別 × 参照元/メディア（120日でセッション上位60件だけ。残りは「その他」として日別合計から引けば出る）
-    top_src = [r["sessionSourceMedium"] for r in run(c, ["sessionSourceMedium"], ["sessions"], start_mid, end,
-                                                       order_metric="sessions", limit=60)]
-    data["daily_source"] = fmt_date(run(c, ["date", "sessionSourceMedium"],
-                                        ["sessions", "engagedSessions", "ecommercePurchases", "purchaseRevenue"],
-                                        start_mid, end, flt=in_list("sessionSourceMedium", top_src)))
-    # キャンペーン（LINE配信日など）を見るため、参照元/メディア/キャンペーンを直近28日・前28日で
-    for key, (s, e) in {"cur": (cur_s, cur_e), "prev": (prv_s, prv_e)}.items():
-        data.setdefault("campaign", {})[key] = run(
-            c, ["sessionSource", "sessionMedium", "sessionCampaignName"],
-            ["sessions", "engagedSessions", "ecommercePurchases", "purchaseRevenue"], s, e,
-            order_metric="sessions", limit=300)
+    # 商品（商品ID単位。6か月の閲覧上位だけ、日別。名前はセール文言で分かれるので最初に出たものを使う）
+    top_items = run(c, ["itemId", "itemName"], ["itemsViewed"], hvy, end, order_metric="itemsViewed",
+                    limit=TOP_ITEM * 3)
+    names, ids = {}, []
+    for r in top_items:
+        if r[0] not in names:
+            names[r[0]] = r[1]
+            ids.append(r[0])
+    ids = ids[:TOP_ITEM]
+    item_idx = {k: i for i, k in enumerate(ids)}
+    agg = {}
+    for r in run(c, ["date", "itemId"], ["itemsViewed", "itemsPurchased", "itemRevenue"], hvy, end,
+                 flt=in_list("itemId", ids)):
+        key = (di(r[0]), item_idx[r[1]])
+        a = agg.setdefault(key, [0, 0, 0])
+        for i in range(3):
+            a[i] += r[2 + i]
+    data["item"] = [[k[0], k[1]] + v for k, v in sorted(agg.items())]
+    data_item_names = [[k, names[k]] for k in ids]
 
-    # 5) ランディングページ（直近28日・前28日、上位300）
-    data["landing"] = {}
-    for key, (s, e) in {"cur": (cur_s, cur_e), "prev": (prv_s, prv_e)}.items():
-        data["landing"][key] = run(c, ["landingPage"],
-                                   ["sessions", "engagedSessions", "averageSessionDuration", "ecommercePurchases",
-                                    "purchaseRevenue"], s, e, order_metric="sessions", limit=300)
+    # イベント（日別）
+    data["ev"] = [[di(r[0]), dic["ev"](r[1])] + r[2:] for r in run(
+        c, ["date", "eventName"], ["eventCount"], det, end)]
 
-    # 6) LINE ID連携の流れ（日別のユーザー数）
-    data["line_idlink"] = fmt_date(run(c, ["date", "pagePath"], ["activeUsers", "screenPageViews"], start_mid, end,
-                                       flt=in_list("pagePath", LINE_PAGES)))
-    # 完了率は期間のユーザー数で見る（日別のユーザー数を足すと、何日も来た人を重ねて数えてしまう）
-    data["line_idlink_period"] = {key: run(c, ["pagePath"], ["activeUsers"], s, e, flt=in_list("pagePath", LINE_PAGES))
-                                  for key, (s, e) in {"cur": (cur_s, cur_e), "prev": (prv_s, prv_e)}.items()}
-    data["line_idlink_landing_source"] = run(
-        c, ["sessionSourceMedium"], ["sessions", "newUsers"], cur_s, cur_e,
-        flt=eq("landingPage", "/fs/bath/LineIdLink.html"), order_metric="sessions", limit=30)
+    # サイト内検索で0件だった語句（日別）
+    data["nores"] = [[di(r[0]), dic["q"](r[1])] + r[2:] for r in run(
+        c, ["date", "searchTerm"], ["eventCount"], det, end, flt=eq("eventName", "search_no_results"))]
 
-    # 7) 商品（商品ID単位。商品名はセール文言で分かれるので ID でまとめる）
-    data["items"] = run(c, ["itemId", "itemName"],
-                        ["itemsViewed", "itemsAddedToCart", "itemsPurchased", "itemRevenue"], cur_s, cur_e,
-                        order_metric="itemsViewed", limit=2000)
+    # LINE ID連携の3ページ（日別。ユーザー数は足せないのでセッションと表示回数）
+    data["line"] = [[di(r[0]), dic["line"](r[1])] + r[2:] for r in run(
+        c, ["date", "pagePath"], ["sessions", "screenPageViews"], det, end, flt=in_list("pagePath", LINE_PAGES))]
 
-    # 8) サイト内検索の語句（0件ヒットの語句を含む）
-    srch = run(c, ["searchTerm", "eventName"], ["eventCount"], cur_s, cur_e,
-               flt=in_list("eventName", ["view_search_results", "search_no_results"]),
-               order_metric="eventCount", limit=500)
-    data["search_terms"] = srch
+    # 期間を選べない参考情報（直近28日）
+    cur_s = end - dt.timedelta(days=27)
+    data["key_events"] = run(c, ["eventName"], ["keyEvents"], cur_s, end, order_metric="keyEvents")
+    data["pages28"] = run(c, ["pagePath"], ["screenPageViews"], cur_s, end, order_metric="screenPageViews",
+                          limit=500)
 
-    # 9) イベント一覧（計測漏れ・急な増減の確認用）
-    data["events"] = {key: run(c, ["eventName"], ["eventCount", "totalUsers"], s, e, order_metric="eventCount")
-                      for key, (s, e) in {"cur": (cur_s, cur_e), "prev": (prv_s, prv_e)}.items()}
-    data["key_events"] = run(c, ["eventName"], ["keyEvents"], cur_s, cur_e, order_metric="keyEvents")
-
-    # 10) 重複URLの見張り（末尾スラッシュ違いなど）：ページパス上位500
-    data["pages"] = run(c, ["pagePath"], ["screenPageViews", "activeUsers", "userEngagementDuration"], cur_s, cur_e,
-                        order_metric="screenPageViews", limit=500)
+    data["dict"] = {k: v.names for k, v in dic.items()}
+    data["dict"]["item"] = data_item_names
     return data
 
 

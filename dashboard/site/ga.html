@@ -19,6 +19,11 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
 .panel h2{margin:0 0 12px;font-size:17px}
 .panel h2 small{font-weight:normal;color:var(--sub);font-size:13px;margin-left:8px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.controls label{font-size:13px;color:var(--sub);margin-right:4px}
+.presets button{border:1px solid #bbb;background:#fff;border-radius:16px;padding:5px 12px;margin:2px;font-size:14px;cursor:pointer}
+.presets button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=date]{font-size:14px;padding:5px 8px;border:1px solid #bbb;border-radius:4px;background:#fff}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .kpi{border:1px solid var(--line);border-radius:8px;padding:12px}
 .kpi .lb{font-size:13px;color:var(--sub)}
@@ -42,6 +47,7 @@ tr.bad td{background:var(--bad)}tr.warn td{background:var(--warn)}
 .funnel .st{border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:150px}
 .funnel .st b{font-size:22px;display:block}
 .funnel .arr{color:var(--sub)}
+.opt{font-size:13px;color:var(--sub);margin-left:8px;font-weight:normal}
 </style>
 </head>
 <body>
@@ -52,187 +58,368 @@ tr.bad td{background:var(--bad)}tr.warn td{background:var(--warn)}
 </header>
 <main>
   <section class="panel">
-    <h2>直近28日<small id="kpiSub"></small></h2>
+    <div class="controls">
+      <div class="presets" id="presets"></div>
+      <div><label>期間</label><input type="date" id="from"> 〜 <input type="date" id="to"></div>
+    </div>
+    <div class="note" id="periodNote"></div>
+  </section>
+
+  <section class="panel">
+    <h2>期間の合計<small id="kpiSub"></small></h2>
     <div class="kpis" id="kpis"></div>
     <div class="note">GAの購入数・売上はGAの計測値です。売上の正はネクストエンジン（売上タブ）で、数字は一致しません。</div>
   </section>
 
   <section class="panel">
-    <h2>今日の確認事項<small>自動で拾った注意点</small></h2>
+    <h2>今日の確認事項<small>期間に関係なく、前日と直近28日から自動で拾った注意点</small></h2>
     <ul class="alerts" id="alerts"></ul>
   </section>
 
   <section class="panel">
-    <h2>日別の推移<small>直近120日</small></h2>
-    <div class="chartbox"><canvas id="daily"></canvas></div>
+    <h2>推移<small id="chartSub"></small></h2>
+    <div class="chartbox"><canvas id="chart"></canvas></div>
   </section>
 
   <section class="panel">
-    <h2>参照元/メディア別<small>直近28日と前28日。1セッションあたり売上で広告の質を見る</small></h2>
+    <h2>参照元/メディア別<small>1セッションあたり売上で広告の質を見る</small><label class="opt"><input type="checkbox" id="byCamp"> キャンペーンまで分ける</label></h2>
     <div class="tablewrap"><table id="src"></table></div>
-    <div class="note">見出しを押すと並べ替えます。セッション300以上で購入0件は赤。</div>
-  </section>
-
-  <section class="panel">
-    <h2>LINE ID連携の流れ<small>期間のユーザー数</small></h2>
-    <div id="line"></div>
-    <div class="note">完了率＝完了ページのユーザー数 ÷ 連携ページのユーザー数。ログイン中の人はログイン画面を通らないので、完了がログインより多くなります。</div>
+    <div class="note" id="srcNote"></div>
   </section>
 
   <div class="two">
     <section class="panel">
-      <h2>ランディングページ<small>直近28日・上位50</small></h2>
-      <div class="tablewrap"><table id="landing"></table></div>
-      <div class="note">セッション200以上で購入0件は赤。</div>
+      <h2>チャネル別</h2>
+      <div class="tablewrap"><table id="ch"></table></div>
     </section>
     <section class="panel">
-      <h2>見られているのに売れていない商品<small>閲覧300以上・購入0</small></h2>
+      <h2>デバイス別</h2>
+      <div class="tablewrap"><table id="dev"></table></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>LINE ID連携の流れ<small>期間のセッション数</small></h2>
+    <div id="line"></div>
+    <div class="note">完了率＝完了ページのセッション ÷ 連携ページのセッション。ログイン中の人はログイン画面を通らないので、完了がログインより多くなることがあります。</div>
+  </section>
+
+  <div class="two">
+    <section class="panel">
+      <h2>ランディングページ<small>上位50</small></h2>
+      <div class="tablewrap"><table id="landing"></table></div>
+      <div class="note" id="lpNote"></div>
+    </section>
+    <section class="panel">
+      <h2>見られているのに売れていない商品<small id="itemSub"></small></h2>
       <div class="tablewrap"><table id="items"></table></div>
+      <div class="note" id="itemNote"></div>
     </section>
   </div>
 
   <div class="two">
     <section class="panel">
-      <h2>サイト内検索で0件だった語句<small>直近28日</small></h2>
+      <h2>サイト内検索で0件だった語句</h2>
       <div class="tablewrap"><table id="nores"></table></div>
     </section>
     <section class="panel">
       <h2>イベント<small>計測漏れ・急な増減の確認</small></h2>
       <div class="tablewrap"><table id="events"></table></div>
-      <div class="note">前28日から50%以上増減したものに色を付けています。</div>
+      <div class="note">前期間から50%以上減ったものは赤、50%以上増えたものは黄色。</div>
     </section>
   </div>
 
   <section class="panel">
-    <h2>重複しているURL<small>末尾の「/」違いなど</small></h2>
+    <h2>重複しているURL<small>末尾の「/」違いなど・直近28日</small></h2>
     <div class="tablewrap"><table id="dups"></table></div>
   </section>
 </main>
 <script>
-const N = v => (v == null || isNaN(v)) ? '–' : Math.round(v).toLocaleString('ja-JP');
-const Y = v => '¥' + N(v);
-const P = (v, d = 2) => (v == null || !isFinite(v)) ? '–' : (v * 100).toFixed(d) + '%';
-const chg = (a, b) => (!b) ? '' : (() => { const r = a / b - 1; return `<span class="${r >= 0 ? 'up' : 'down'}">${r >= 0 ? '+' : ''}${(r * 100).toFixed(1)}%</span>`; })();
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+(function () {
+  var el = function (id) { return document.getElementById(id); };
+  var N = function (v) { return (v == null || !isFinite(v)) ? '–' : Math.round(v).toLocaleString('ja-JP'); };
+  var Y = function (v) { return (v == null || !isFinite(v)) ? '–' : '¥' + N(v); };
+  var P = function (v, d) { return (v == null || !isFinite(v)) ? '–' : (v * 100).toFixed(d == null ? 2 : d) + '%'; };
+  // 外から来る文字（検索語・URL・参照元・商品名など）は必ずこれを通して表示する
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
+  var div = function (a, b) { return b ? a / b : null; };
+  function chg(cur, prev) {
+    if (!prev) return '<span>—</span>';
+    var r = cur / prev - 1;
+    return '<span class="' + (r >= 0 ? 'up' : 'down') + '">' + (r >= 0 ? '+' : '') + (r * 100).toFixed(1) + '%</span>';
+  }
+  function pt(cur, prev) {
+    if (cur == null || prev == null || !isFinite(cur) || !isFinite(prev)) return '—';
+    var d = (cur - prev) * 100;
+    return '<span>' + (d >= 0 ? '+' : '') + d.toFixed(2) + 'pt</span>';
+  }
 
-function table(el, cols, rows, rowClass) {
-  let sortKey = null, asc = false;
-  const draw = () => {
-    const rs = rows.slice();
-    if (sortKey != null) rs.sort((a, b) => { const x = cols[sortKey].v(a), y = cols[sortKey].v(b); return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); });
-    el.innerHTML = '<tr>' + cols.map((c, i) => `<th class="${c.l ? 'l' : ''}" data-i="${i}">${c.h}</th>`).join('') + '</tr>' +
-      rs.map(r => `<tr class="${rowClass ? rowClass(r) : ''}">` + cols.map(c => `<td class="${c.l ? 'l' : ''}">${c.f ? c.f(r) : esc(c.v(r))}</td>`).join('') + '</tr>').join('');
-    el.querySelectorAll('th').forEach(th => th.onclick = () => { const i = +th.dataset.i; if (sortKey === i) asc = !asc; else { sortKey = i; asc = false; } draw(); });
-  };
-  draw();
-}
+  // 日付 ⇔ 日数（ga.json の range.from からの日数）
+  var D, FROM, chart;
+  function d2i(s) { return Math.round((Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) - FROM) / 864e5); }
+  function i2d(i) { return new Date(FROM + i * 864e5).toISOString().slice(0, 10); }
+  function addY(s, n) { return (+s.slice(0, 4) + n) + s.slice(4); }
+  function jp(s) { return +s.slice(5, 7) + '/' + +s.slice(8, 10); }
 
-fetch('ga.json?t=' + Date.now(), {credentials: 'same-origin', cache: 'no-store'}).then(r => r.json()).then(d => {
-  document.getElementById('meta').textContent = `更新：${d.generated_at.replace('T', ' ')}　データ：${d.range.to} まで`;
-  const c = d.period.cur, p = d.period.prev;
-  document.getElementById('kpiSub').textContent = `${d.range.cur[0]}〜${d.range.cur[1]}（前28日：${d.range.prev[0]}〜${d.range.prev[1]}）`;
-  const k = [
-    ['セッション', N(c.sessions), chg(c.sessions, p.sessions)],
-    ['購入数（GA）', N(c.ecommercePurchases), chg(c.ecommercePurchases, p.ecommercePurchases)],
-    ['購入率', P(c.ecommercePurchases / c.sessions), '前28日 ' + P(p.ecommercePurchases / p.sessions)],
-    ['売上（GA）', Y(c.purchaseRevenue), chg(c.purchaseRevenue, p.purchaseRevenue)],
-    ['1セッションあたり売上', Y(c.purchaseRevenue / c.sessions), '前28日 ' + Y(p.purchaseRevenue / p.sessions)],
-    ['エンゲージメント率', P(c.engagedSessions / c.sessions, 1), '前28日 ' + P(p.engagedSessions / p.sessions, 1)],
+  function table(id, cols, rows, rowClass) {
+    var t = el(id), key = null, asc = false;
+    function draw() {
+      var rs = rows.slice();
+      if (key != null) rs.sort(function (a, b) { var x = cols[key].v(a), y = cols[key].v(b); x = x == null ? -Infinity : x; y = y == null ? -Infinity : y; return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); });
+      t.innerHTML = '<tr>' + cols.map(function (c, i) { return '<th class="' + (c.l ? 'l' : '') + '" data-i="' + i + '">' + c.h + '</th>'; }).join('') + '</tr>' +
+        (rs.length ? rs.map(function (r) { return '<tr class="' + (rowClass ? rowClass(r) : '') + '">' + cols.map(function (c) { return '<td class="' + (c.l ? 'l' : '') + '">' + (c.f ? c.f(r) : esc(c.v(r))) + '</td>'; }).join('') + '</tr>'; }).join('')
+          : '<tr><td class="l" colspan="' + cols.length + '">該当なし</td></tr>');
+      t.querySelectorAll('th').forEach(function (th) { th.onclick = function () { var i = +th.dataset.i; if (key === i) asc = !asc; else { key = i; asc = false; } draw(); }; });
+    }
+    draw();
+  }
+
+  // 日別の配列（先頭が日数、2番目が名前の番号）を期間で合計する
+  function sumBy(rows, a, b, nv) {
+    var m = {};
+    (rows || []).forEach(function (r) {
+      if (r[0] < a || r[0] > b) return;
+      var o = m[r[1]] || (m[r[1]] = new Array(nv).fill(0));
+      for (var i = 0; i < nv; i++) o[i] += r[2 + i];
+    });
+    return m;
+  }
+  function total(a, b) {   // daily: [d, セッション, エンゲージ, 購入, 売上, カート投入, 購入手続き, 新規ユーザー]
+    var t = [0, 0, 0, 0, 0, 0, 0], n = 0;
+    D.daily.forEach(function (r) { if (r[0] >= a && r[0] <= b) { n++; for (var i = 0; i < 7; i++) t[i] += r[1 + i]; } });
+    return n ? {s: t[0], es: t[1], pu: t[2], rv: t[3], atc: t[4], co: t[5], nu: t[6], days: n} : null;
+  }
+
+  // ---- 期間の選び方（売上タブと同じ） ----
+  var LAST = function () { return d2i(D.range.to); };
+  var PRESETS = [
+    ['y', '昨日', function () { return [LAST(), LAST()]; }],
+    ['7', '直近7日', function () { return [LAST() - 6, LAST()]; }],
+    ['28', '直近28日', function () { return [LAST() - 27, LAST()]; }],
+    ['m', '今月', function () { return [d2i(D.range.to.slice(0, 8) + '01'), LAST()]; }],
+    ['pm', '先月', function () { var e = D.range.to, y = +e.slice(0, 4), mo = +e.slice(5, 7) - 1; if (mo === 0) { y--; mo = 12; } return [d2i(y + '-' + String(mo).padStart(2, '0') + '-01'), d2i(e.slice(0, 8) + '01') - 1]; }],
+    ['yr', '今年', function () { return [d2i(D.range.to.slice(0, 4) + '-01-01'), LAST()]; }]
   ];
-  document.getElementById('kpis').innerHTML = k.map(x => `<div class="kpi"><div class="lb">${x[0]}</div><div class="v">${x[1]}</div><div class="cmp">${x[2]}</div></div>`).join('');
+  function setPreset(k) {
+    var p = PRESETS.filter(function (x) { return x[0] === k; })[0], r = p[2]();
+    el('from').value = i2d(Math.max(0, r[0])); el('to').value = i2d(r[1]);
+    document.querySelectorAll('#presets button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
+    render();
+  }
 
-  // 日別
-  const daily = d.daily.slice().sort((a, b) => a.date < b.date ? -1 : 1);
-  const recent = daily.filter(r => r.date >= d.range.detail_from);
-  new Chart(document.getElementById('daily'), {
-    data: {labels: recent.map(r => r.date.slice(5)), datasets: [
-      {type: 'bar', label: 'セッション', data: recent.map(r => r.sessions), backgroundColor: '#c9d6e3', yAxisID: 'y'},
-      {type: 'line', label: '購入数（GA）', data: recent.map(r => r.ecommercePurchases), borderColor: '#2f5d8a', backgroundColor: '#2f5d8a', pointRadius: 0, tension: .2, yAxisID: 'y2'}]},
-    options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
-      scales: {y: {position: 'left', title: {display: true, text: 'セッション'}}, y2: {position: 'right', grid: {drawOnChartArea: false}, title: {display: true, text: '購入数'}}}}
-  });
+  function safe(name, fn) { try { fn(); } catch (e) { var t = el(name); if (t) t.innerHTML = '<tr><td class="l">表示できませんでした</td></tr>'; } }
 
-  // 注意点
-  const al = [];
-  const last = daily[daily.length - 1];
-  const avg28 = c.ecommercePurchases / 28;
-  if (last && last.ecommercePurchases < avg28 / 2) al.push(['bad', `前日（${last.date}）の購入数が ${N(last.ecommercePurchases)} 件で、28日平均（${avg28.toFixed(1)}件）の半分を下回っています。カートや購入計測の不具合がないか確認してください。`]);
-  if (last && last.sessions < (c.sessions / 28) / 2) al.push(['bad', `前日のセッションが28日平均の半分を下回っています。タグの消失がないか確認してください。`]);
-  if (!c.addToCarts) al.push(['warn', 'カート投入（add_to_cart）が計測されていません。商品ページ → カートの離脱が見えない状態です。']);
-  const nonPurchaseKey = d.key_events.filter(e => e.eventName !== 'purchase' && e.keyEvents > 0);
-  if (nonPurchaseKey.length) al.push(['warn', `キーイベントに購入以外（${nonPurchaseKey.map(e => esc(e.eventName)).join('、')}）が入っています。Google広告の入札に使っていないか確認してください。`]);
-  const pairs = (() => { const m = {}; d.pages.forEach(r => m[r.pagePath] = r); return d.pages.filter(r => r.pagePath.endsWith('/') && r.pagePath.length > 1 && m[r.pagePath.slice(0, -1)]).length; })();
-  if (pairs) al.push(['warn', `末尾の「/」違いで重複しているURLが ${pairs} 組あります（下の表）。`]);
-  document.getElementById('alerts').innerHTML = al.length ? al.map(a => `<li><span class="${a[0]}">${a[1]}</span></li>`).join('') : '<li>大きな異常はありません。</li>';
+  function render() {
+    var a = d2i(el('from').value), b = d2i(el('to').value);
+    if (isNaN(a) || isNaN(b)) return;
+    if (a > b) { var t = a; a = b; b = t; }
+    a = Math.max(0, a); b = Math.min(LAST(), b);
+    var len = b - a + 1, pa = a - len, pb = a - 1;
+    var ya = d2i(addY(i2d(a), -1)), yb = d2i(addY(i2d(b), -1));
+    var cur = total(a, b), prv = pa >= 0 ? total(pa, pb) : null, yoy = ya >= 0 ? total(ya, yb) : null;
+    el('periodNote').textContent = '前期間：' + (prv ? i2d(pa) + '〜' + i2d(pb) : 'データなし') + '　前年同期：' + (yoy ? i2d(ya) + '〜' + i2d(yb) : 'データなし');
+    el('kpiSub').textContent = i2d(a) + '〜' + i2d(b) + '（' + len + '日）';
+    var det = d2i(D.range.detail_from), hvy = d2i(D.range.heavy_from);
+    safe('kpis', function () { renderKpis(cur, prv, yoy); });
+    safe('chart', function () { renderChart(a, b, ya); });
+    safe('src', function () { renderSrc(a, b, pa, pb, det); });
+    safe('ch', function () { renderSmall('ch', D.ch, D.dict.ch, a, b, det); });
+    safe('dev', function () { renderSmall('dev', D.dev, D.dict.dev, a, b, det); });
+    safe('line', function () { renderLine(a, b, pa, pb, det); });
+    safe('landing', function () { renderLanding(a, b, hvy); });
+    safe('items', function () { renderItems(a, b, hvy, len); });
+    safe('nores', function () { renderNores(a, b, det); });
+    safe('events', function () { renderEvents(a, b, pa, pb, det); });
+  }
 
-  // 参照元/メディア
-  const agg = rows => { const m = {}; rows.forEach(r => { const key = r.sessionSource + ' / ' + r.sessionMedium; const o = m[key] || (m[key] = {k: key, s: 0, e: 0, pu: 0, rv: 0}); o.s += r.sessions; o.e += r.engagedSessions; o.pu += r.ecommercePurchases; o.rv += r.purchaseRevenue; }); return m; };
-  const sc = agg(d.campaign.cur), sp = agg(d.campaign.prev);
-  const srows = Object.values(sc).filter(r => r.s >= 50).map(r => ({...r, ps: (sp[r.k] || {}).s || 0, prv: (sp[r.k] || {}).rv || 0}));
-  table(document.getElementById('src'), [
-    {h: '参照元 / メディア', l: 1, v: r => r.k},
-    {h: 'セッション', v: r => r.s, f: r => N(r.s)},
-    {h: '前28日比', v: r => r.ps ? r.s / r.ps : 0, f: r => chg(r.s, r.ps)},
-    {h: 'エンゲージ率', v: r => r.e / r.s, f: r => P(r.e / r.s, 1)},
-    {h: '購入', v: r => r.pu, f: r => N(r.pu)},
-    {h: '購入率', v: r => r.pu / r.s, f: r => P(r.pu / r.s)},
-    {h: '売上（GA）', v: r => r.rv, f: r => Y(r.rv)},
-    {h: '1セッション売上', v: r => r.rv / r.s, f: r => Y(r.rv / r.s)},
-    {h: '前28日', v: r => r.ps ? r.prv / r.ps : 0, f: r => r.ps ? Y(r.prv / r.ps) : '–'},
-  ], srows.sort((a, b) => b.s - a.s), r => (r.s >= 300 && r.pu === 0) ? 'bad' : '');
+  function renderKpis(c, p, y) {
+    if (!c) { el('kpis').innerHTML = '<div class="note">この期間のデータがありません。</div>'; return; }
+    function card(lb, v, cv, pv, yv, rate) {
+      var f = rate ? pt : chg;
+      return '<div class="kpi"><div class="lb">' + lb + '</div><div class="v">' + v + '</div><div class="cmp">前期間比 ' + (pv == null ? '—' : f(cv, pv)) + '<br>前年同期比 ' + (yv == null ? '—' : f(cv, yv)) + '</div></div>';
+    }
+    var g = function (o, k) { return o ? o[k] : null; };
+    var rate = function (o, n, d) { return o ? div(o[n], o[d]) : null; };
+    el('kpis').innerHTML =
+      card('セッション', N(c.s), c.s, g(p, 's'), g(y, 's')) +
+      card('購入数（GA）', N(c.pu), c.pu, g(p, 'pu'), g(y, 'pu')) +
+      card('購入率', P(div(c.pu, c.s)), div(c.pu, c.s), rate(p, 'pu', 's'), rate(y, 'pu', 's'), true) +
+      card('売上（GA）', Y(c.rv), c.rv, g(p, 'rv'), g(y, 'rv')) +
+      card('1セッションあたり売上', Y(div(c.rv, c.s)), div(c.rv, c.s), rate(p, 'rv', 's'), rate(y, 'rv', 's')) +
+      card('エンゲージメント率', P(div(c.es, c.s), 1), div(c.es, c.s), rate(p, 'es', 's'), rate(y, 'es', 's'), true) +
+      card('新規ユーザー', N(c.nu), c.nu, g(p, 'nu'), g(y, 'nu'));
+  }
 
-  // LINE ID連携
-  const lp = rows => { const m = {}; rows.forEach(r => m[r.pagePath] = r.activeUsers); return m; };
-  const lc = lp(d.line_idlink_period.cur), lv = lp(d.line_idlink_period.prev);
-  const L = '/fs/bath/LineIdLink.html', LI = '/fs/bath/LineIdLinkLogin.html', LC = '/fs/bath/LineIdLinkComplete.html';
-  document.getElementById('line').innerHTML = `<div class="funnel">
-    <div class="st">連携ページ<b>${N(lc[L])}</b><span class="note">前28日 ${N(lv[L])}</span></div><span class="arr">→</span>
-    <div class="st">会員ログイン<b>${N(lc[LI])}</b><span class="note">前28日 ${N(lv[LI])}</span></div><span class="arr">→</span>
-    <div class="st">連携完了<b>${N(lc[LC])}</b><span class="note">前28日 ${N(lv[LC])}</span></div>
-    <div class="st">完了率<b>${P((lc[LC] || 0) / (lc[L] || 1), 1)}</b><span class="note">前28日 ${P((lv[LC] || 0) / (lv[L] || 1), 1)}</span></div></div>`;
+  function renderChart(a, b, ya) {
+    var len = b - a + 1, monthly = len > 120, labels = [], s = [], pu = [], ys = [];
+    var byDay = {}; D.daily.forEach(function (r) { byDay[r[0]] = r; });
+    if (!monthly) {
+      for (var i = 0; i < len; i++) {
+        var r = byDay[a + i], yr = byDay[ya + i];
+        labels.push(jp(i2d(a + i))); s.push(r ? r[1] : 0); pu.push(r ? r[3] : 0); ys.push(yr ? yr[1] : null);
+      }
+    } else {
+      var mk = {}, order = [];
+      for (var j = a; j <= b; j++) {
+        var k = i2d(j).slice(0, 7), rr = byDay[j], yy = byDay[ya + (j - a)];
+        if (!mk[k]) { mk[k] = [0, 0, 0]; order.push(k); }
+        if (rr) { mk[k][0] += rr[1]; mk[k][1] += rr[3]; }
+        if (yy) mk[k][2] += yy[1];
+      }
+      order.forEach(function (k) { labels.push(+k.slice(0, 4) + '/' + +k.slice(5)); s.push(mk[k][0]); pu.push(mk[k][1]); ys.push(mk[k][2] || null); });
+    }
+    el('chartSub').textContent = (monthly ? '月別' : '日別') + '・棒：セッション／青線：購入数／灰線：前年同期のセッション';
+    if (chart) chart.destroy();
+    chart = new Chart(el('chart'), {
+      data: {labels: labels, datasets: [
+        {type: 'bar', label: 'セッション', data: s, backgroundColor: '#c9d6e3', yAxisID: 'y', order: 3},
+        {type: 'line', label: '前年同期のセッション', data: ys, borderColor: '#b0b0b0', backgroundColor: '#b0b0b0', pointRadius: 0, borderWidth: 2, yAxisID: 'y', spanGaps: true, order: 2},
+        {type: 'line', label: '購入数（GA）', data: pu, borderColor: '#2f5d8a', backgroundColor: '#2f5d8a', pointRadius: len === 1 ? 3 : 0, tension: .2, yAxisID: 'y2', order: 1}]},
+      options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+        scales: {y: {position: 'left', beginAtZero: true, title: {display: true, text: 'セッション'}}, y2: {position: 'right', beginAtZero: true, grid: {drawOnChartArea: false}, title: {display: true, text: '購入数'}}}}
+    });
+  }
 
-  // ランディング
-  table(document.getElementById('landing'), [
-    {h: 'ページ', l: 1, v: r => r.landingPage},
-    {h: 'セッション', v: r => r.sessions, f: r => N(r.sessions)},
-    {h: 'エンゲージ率', v: r => r.engagedSessions / r.sessions, f: r => P(r.engagedSessions / r.sessions, 1)},
-    {h: '購入', v: r => r.ecommercePurchases, f: r => N(r.ecommercePurchases)},
-    {h: '購入率', v: r => r.ecommercePurchases / r.sessions, f: r => P(r.ecommercePurchases / r.sessions)},
-  ], d.landing.cur.slice(0, 50), r => (r.sessions >= 200 && r.ecommercePurchases === 0) ? 'bad' : '');
+  function clip(a, from) { return Math.max(a, from); }
+  function rangeNote(a, from, label) { return a < from ? label + 'は ' + i2d(from) + ' 以降のデータで集計しています。' : ''; }
 
-  // 商品（ID単位でまとめる）
-  const im = {}; d.items.forEach(r => { const o = im[r.itemId] || (im[r.itemId] = {id: r.itemId, name: r.itemName, v: 0, pu: 0}); o.v += r.itemsViewed; o.pu += r.itemsPurchased; });
-  table(document.getElementById('items'), [
-    {h: '品番', v: r => r.id},
-    {h: '商品名', l: 1, v: r => r.name.replace(/[※/].*$/, '')},
-    {h: '閲覧', v: r => r.v, f: r => N(r.v)},
-  ], Object.values(im).filter(r => r.v >= 300 && r.pu === 0).sort((a, b) => b.v - a.v));
+  function renderSrc(a, b, pa, pb, det) {
+    var byCamp = el('byCamp').checked;
+    var name = function (i) { var n = D.dict.src[i]; return byCamp ? n : n.split(' / ').slice(0, 2).join(' / '); };
+    function agg(x, y) {
+      var m = {}, raw = sumBy(D.src, clip(x, det), y, 4);
+      Object.keys(raw).forEach(function (i) { var k = name(+i), o = m[k] || (m[k] = [0, 0, 0, 0]); for (var j = 0; j < 4; j++) o[j] += raw[i][j]; });
+      return m;
+    }
+    var c = agg(a, b), p = pb >= det ? agg(pa, pb) : {};
+    var min = Math.max(5, Math.round((b - a + 1) * 2));
+    var rows = Object.keys(c).filter(function (k) { return c[k][0] >= min; }).map(function (k) { var q = p[k] || [0, 0, 0, 0]; return {k: k, s: c[k][0], e: c[k][1], pu: c[k][2], rv: c[k][3], ps: q[0], prv: q[3]}; });
+    rows.sort(function (x, y) { return y.s - x.s; });
+    table('src', [
+      {h: byCamp ? '参照元 / メディア / キャンペーン' : '参照元 / メディア', l: 1, v: function (r) { return r.k; }},
+      {h: 'セッション', v: function (r) { return r.s; }, f: function (r) { return N(r.s); }},
+      {h: '前期間比', v: function (r) { return div(r.s, r.ps); }, f: function (r) { return chg(r.s, r.ps); }},
+      {h: 'エンゲージ率', v: function (r) { return div(r.e, r.s); }, f: function (r) { return P(div(r.e, r.s), 1); }},
+      {h: '購入', v: function (r) { return r.pu; }, f: function (r) { return N(r.pu); }},
+      {h: '購入率', v: function (r) { return div(r.pu, r.s); }, f: function (r) { return P(div(r.pu, r.s)); }},
+      {h: '売上（GA）', v: function (r) { return r.rv; }, f: function (r) { return Y(r.rv); }},
+      {h: '1セッション売上', v: function (r) { return div(r.rv, r.s); }, f: function (r) { return Y(div(r.rv, r.s)); }},
+      {h: '前期間', v: function (r) { return div(r.prv, r.ps); }, f: function (r) { return r.ps ? Y(div(r.prv, r.ps)) : '–'; }}
+    ], rows, function (r) { return (r.s >= min * 10 && r.pu === 0) ? 'bad' : ''; });
+    el('srcNote').textContent = 'セッション' + min + '未満は省いています。購入0件でセッションの多いものは赤。見出しを押すと並べ替えます。' + rangeNote(a, det, 'この表');
+  }
 
-  // 0件検索
-  table(document.getElementById('nores'), [
-    {h: '検索語', l: 1, v: r => r.searchTerm},
-    {h: '回数', v: r => r.eventCount, f: r => N(r.eventCount)},
-  ], d.search_terms.filter(r => r.eventName === 'search_no_results').slice(0, 100));
+  function renderSmall(id, rows, names, a, b, det) {
+    var m = sumBy(rows, clip(a, det), b, 3);
+    var rs = Object.keys(m).map(function (i) { return {k: names[+i], s: m[i][0], pu: m[i][1], rv: m[i][2]}; }).sort(function (x, y) { return y.s - x.s; });
+    table(id, [
+      {h: '', l: 1, v: function (r) { return r.k; }},
+      {h: 'セッション', v: function (r) { return r.s; }, f: function (r) { return N(r.s); }},
+      {h: '購入率', v: function (r) { return div(r.pu, r.s); }, f: function (r) { return P(div(r.pu, r.s)); }},
+      {h: '1セッション売上', v: function (r) { return div(r.rv, r.s); }, f: function (r) { return Y(div(r.rv, r.s)); }}
+    ], rs);
+  }
 
-  // イベント
-  const ep = {}; d.events.prev.forEach(r => ep[r.eventName] = r.eventCount);
-  const erows = d.events.cur.map(r => ({n: r.eventName, c: r.eventCount, p: ep[r.eventName] || 0}));
-  d.events.prev.forEach(r => { if (!erows.find(x => x.n === r.eventName)) erows.push({n: r.eventName, c: 0, p: r.eventCount}); });
-  table(document.getElementById('events'), [
-    {h: 'イベント', l: 1, v: r => r.n},
-    {h: '直近28日', v: r => r.c, f: r => N(r.c)},
-    {h: '前28日', v: r => r.p, f: r => N(r.p)},
-    {h: '増減', v: r => r.p ? r.c / r.p : 0, f: r => r.p ? chg(r.c, r.p) : (r.c ? '新規' : '')},
-  ], erows, r => (r.p && (r.c / r.p < .5)) ? 'bad' : (r.p && r.c / r.p > 1.5) ? 'warn' : '');
+  function renderLine(a, b, pa, pb, det) {
+    var idx = {}; D.dict.line.forEach(function (n, i) { idx[n] = i; });
+    function get(x, y) {
+      if (y < det) return null;
+      var m = sumBy(D.line, clip(x, det), y, 2), f = function (n) { return (m[idx[n]] || [0])[0]; };
+      return {l: f('/fs/bath/LineIdLink.html'), g: f('/fs/bath/LineIdLinkLogin.html'), c: f('/fs/bath/LineIdLinkComplete.html')};
+    }
+    var c = get(a, b) || {l: 0, g: 0, c: 0}, p = get(pa, pb);
+    var st = function (lb, v, pv) { return '<div class="st">' + lb + '<b>' + v + '</b><span class="note">前期間 ' + pv + '</span></div>'; };
+    el('line').innerHTML = '<div class="funnel">' +
+      st('連携ページ', N(c.l), p ? N(p.l) : '–') + '<span class="arr">→</span>' +
+      st('会員ログイン', N(c.g), p ? N(p.g) : '–') + '<span class="arr">→</span>' +
+      st('連携完了', N(c.c), p ? N(p.c) : '–') +
+      st('完了率', P(div(c.c, c.l), 1), p ? P(div(p.c, p.l), 1) : '–') + '</div>' +
+      (a < det ? '<div class="note">' + esc(rangeNote(a, det, 'この欄')) + '</div>' : '');
+  }
 
-  // 重複URL
-  const pm = {}; d.pages.forEach(r => pm[r.pagePath] = r);
-  const drows = d.pages.filter(r => r.pagePath.endsWith('/') && r.pagePath.length > 1 && pm[r.pagePath.slice(0, -1)]).map(r => ({a: r.pagePath, av: r.screenPageViews, bv: pm[r.pagePath.slice(0, -1)].screenPageViews}));
-  table(document.getElementById('dups'), [
-    {h: '「/」あり', l: 1, v: r => r.a}, {h: '表示', v: r => r.av, f: r => N(r.av)},
-    {h: '「/」なし', l: 1, v: r => r.a.slice(0, -1)}, {h: '表示', v: r => r.bv, f: r => N(r.bv)},
-  ], drows);
-}).catch(e => { document.getElementById('meta').textContent = 'データを読み込めませんでした'; });
+  function renderLanding(a, b, hvy) {
+    var m = sumBy(D.lp, clip(a, hvy), b, 4);
+    var rs = Object.keys(m).map(function (i) { return {k: D.dict.lp[+i], s: m[i][0], e: m[i][1], pu: m[i][2], rv: m[i][3]}; }).sort(function (x, y) { return y.s - x.s; }).slice(0, 50);
+    var min = Math.max(20, Math.round((b - a + 1) * 7));
+    table('landing', [
+      {h: 'ページ', l: 1, v: function (r) { return r.k; }},
+      {h: 'セッション', v: function (r) { return r.s; }, f: function (r) { return N(r.s); }},
+      {h: 'エンゲージ率', v: function (r) { return div(r.e, r.s); }, f: function (r) { return P(div(r.e, r.s), 1); }},
+      {h: '購入', v: function (r) { return r.pu; }, f: function (r) { return N(r.pu); }},
+      {h: '購入率', v: function (r) { return div(r.pu, r.s); }, f: function (r) { return P(div(r.pu, r.s)); }}
+    ], rs, function (r) { return (r.s >= min && r.pu === 0) ? 'bad' : ''; });
+    el('lpNote').textContent = 'セッション' + min + '以上で購入0件は赤。' + rangeNote(a, hvy, 'この表');
+  }
+
+  function renderItems(a, b, hvy, len) {
+    var m = sumBy(D.item, clip(a, hvy), b, 3);
+    var min = Math.max(30, Math.round(300 * len / 28));
+    var rs = Object.keys(m).filter(function (i) { return m[i][0] >= min && m[i][1] === 0; }).map(function (i) { var it = D.dict.item[+i]; return {id: it[0], name: String(it[1]).replace(/[※\/].*$/, ''), v: m[i][0]}; }).sort(function (x, y) { return y.v - x.v; });
+    table('items', [
+      {h: '品番', v: function (r) { return r.id; }},
+      {h: '商品名', l: 1, v: function (r) { return r.name; }},
+      {h: '閲覧', v: function (r) { return r.v; }, f: function (r) { return N(r.v); }}
+    ], rs);
+    el('itemSub').textContent = '閲覧' + min + '以上・購入0';
+    el('itemNote').textContent = rangeNote(a, hvy, 'この表');
+  }
+
+  function renderNores(a, b, det) {
+    var m = sumBy(D.nores, clip(a, det), b, 1);
+    var rs = Object.keys(m).map(function (i) { return {k: D.dict.q[+i], n: m[i][0]}; }).sort(function (x, y) { return y.n - x.n; }).slice(0, 100);
+    table('nores', [
+      {h: '検索語', l: 1, v: function (r) { return r.k; }},
+      {h: '回数', v: function (r) { return r.n; }, f: function (r) { return N(r.n); }}
+    ], rs);
+  }
+
+  function renderEvents(a, b, pa, pb, det) {
+    var c = sumBy(D.ev, clip(a, det), b, 1), p = pb >= det ? sumBy(D.ev, clip(pa, det), pb, 1) : {};
+    var keys = {}; Object.keys(c).concat(Object.keys(p)).forEach(function (k) { keys[k] = 1; });
+    var rs = Object.keys(keys).map(function (i) { return {n: D.dict.ev[+i], c: (c[i] || [0])[0], p: (p[i] || [0])[0]}; }).sort(function (x, y) { return y.c - x.c; });
+    table('events', [
+      {h: 'イベント', l: 1, v: function (r) { return r.n; }},
+      {h: '期間', v: function (r) { return r.c; }, f: function (r) { return N(r.c); }},
+      {h: '前期間', v: function (r) { return r.p; }, f: function (r) { return N(r.p); }},
+      {h: '増減', v: function (r) { return div(r.c, r.p); }, f: function (r) { return r.p ? chg(r.c, r.p) : (r.c ? '新規' : ''); }}
+    ], rs, function (r) { return (r.p && r.c / r.p < .5) ? 'bad' : (r.p && r.c / r.p > 1.5) ? 'warn' : ''; });
+  }
+
+  // 期間に関係ない注意点と重複URL
+  function renderFixed() {
+    var al = [], last = D.daily[D.daily.length - 1], L = LAST();
+    var t28 = total(L - 27, L);
+    if (last && t28 && last[3] < t28.pu / 28 / 2) al.push(['bad', '前日（' + i2d(last[0]) + '）の購入数が ' + N(last[3]) + ' 件で、28日平均（' + (t28.pu / 28).toFixed(1) + '件）の半分を下回っています。カートや購入計測の不具合がないか確認してください。']);
+    if (last && t28 && last[1] < t28.s / 28 / 2) al.push(['bad', '前日のセッションが28日平均の半分を下回っています。タグの消失がないか確認してください。']);
+    if (t28 && !t28.atc) al.push(['warn', 'カート投入（add_to_cart）が計測されていません。商品ページ → カートの離脱が見えない状態です。']);
+    var nk = (D.key_events || []).filter(function (e) { return e[0] !== 'purchase' && e[1] > 0; });
+    if (nk.length) al.push(['warn', 'キーイベントに購入以外（' + nk.map(function (e) { return esc(e[0]); }).join('、') + '）が入っています。Google広告の入札に使っていないか確認してください。']);
+    var pm = {}; (D.pages28 || []).forEach(function (r) { pm[r[0]] = r[1]; });
+    var dups = (D.pages28 || []).filter(function (r) { return r[0].length > 1 && r[0].slice(-1) === '/' && pm[r[0].slice(0, -1)] != null; }).map(function (r) { return {a: r[0], av: r[1], bv: pm[r[0].slice(0, -1)]}; });
+    if (dups.length) al.push(['warn', '末尾の「/」違いで重複しているURLが ' + dups.length + ' 組あります（いちばん下の表）。']);
+    el('alerts').innerHTML = al.length ? al.map(function (x) { return '<li><span class="' + x[0] + '">' + x[1] + '</span></li>'; }).join('') : '<li>大きな異常はありません。</li>';
+    table('dups', [
+      {h: '「/」あり', l: 1, v: function (r) { return r.a; }}, {h: '表示', v: function (r) { return r.av; }, f: function (r) { return N(r.av); }},
+      {h: '「/」なし', l: 1, v: function (r) { return r.a.slice(0, -1); }}, {h: '表示', v: function (r) { return r.bv; }, f: function (r) { return N(r.bv); }}
+    ], dups);
+  }
+
+  fetch('ga.json?t=' + Date.now(), {credentials: 'same-origin', cache: 'no-store'})
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      if (d.v !== 2 || !d.daily || !d.daily.length || !d.dict) { el('meta').textContent = 'データの更新待ちです（次の自動更新で表示されます）'; return; }
+      D = d; FROM = Date.UTC(+d.range.from.slice(0, 4), +d.range.from.slice(5, 7) - 1, +d.range.from.slice(8, 10));
+      el('meta').textContent = '更新：' + String(d.generated_at).replace('T', ' ') + '　データ：' + d.range.to + ' まで';
+      el('from').min = el('to').min = d.range.from; el('from').max = el('to').max = d.range.to;
+      el('presets').innerHTML = PRESETS.map(function (p) { return '<button data-k="' + p[0] + '">' + p[1] + '</button>'; }).join('');
+      el('presets').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { setPreset(b.dataset.k); }); });
+      ['from', 'to'].forEach(function (id) { el(id).addEventListener('change', function () { document.querySelectorAll('#presets button').forEach(function (b) { b.classList.remove('on'); }); render(); }); });
+      el('byCamp').addEventListener('change', render);
+      try { renderFixed(); } catch (e) { el('alerts').innerHTML = '<li>注意点を表示できませんでした</li>'; }
+      setPreset('28');
+    })
+    .catch(function () { el('meta').textContent = 'データを読み込めませんでした（前回の更新に失敗した可能性があります）'; });
+})();
 </script>
 </body>
 </html>
