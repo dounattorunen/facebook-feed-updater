@@ -48,6 +48,10 @@ tr.bad td{background:var(--bad)}tr.warn td{background:var(--warn)}
 .funnel .st b{font-size:22px;display:block}
 .funnel .arr{color:var(--sub)}
 .opt{font-size:13px;color:var(--sub);margin-left:8px;font-weight:normal}
+tr.camp{cursor:pointer}tr.camp:hover td{background:#f3f7fb}
+tr.camp td:first-child:before{content:"▸ ";color:var(--sub)}tr.camp.open td:first-child:before{content:"▾ "}
+tr.items td{background:#fafafa;font-size:13px;color:#444}
+tr.total td{font-weight:bold;border-top:2px solid var(--line)}
 </style>
 </head>
 <body>
@@ -102,6 +106,12 @@ tr.bad td{background:var(--bad)}tr.warn td{background:var(--warn)}
     <h2>LINE ID連携の流れ<small>期間のセッション数</small></h2>
     <div id="line"></div>
     <div class="note">完了率＝完了ページのセッション ÷ 連携ページのセッション。ログイン中の人はログイン画面を通らないので、完了がログインより多くなることがあります。</div>
+  </section>
+
+  <section class="panel">
+    <h2>LINE配信の実績<small>参照元が line のセッション。行を押すと売れた商品が出ます</small></h2>
+    <div class="tablewrap" style="max-height:none"><table id="linecamp"></table></div>
+    <div class="note" id="linecampNote"></div>
   </section>
 
   <div class="two">
@@ -226,6 +236,7 @@ tr.bad td{background:var(--bad)}tr.warn td{background:var(--warn)}
     safe('ch', function () { renderSmall('ch', D.ch, D.dict.ch, a, b, det); });
     safe('dev', function () { renderSmall('dev', D.dev, D.dict.dev, a, b, det); });
     safe('line', function () { renderLine(a, b, pa, pb, det); });
+    safe('linecamp', function () { renderLineCamp(a, b, det); });
     safe('landing', function () { renderLanding(a, b, hvy); });
     safe('items', function () { renderItems(a, b, hvy, len); });
     safe('nores', function () { renderNores(a, b, det); });
@@ -335,6 +346,55 @@ tr.bad td{background:var(--bad)}tr.warn td{background:var(--warn)}
       st('連携完了', N(c.c), p ? N(p.c) : '–') +
       st('完了率', P(div(c.c, c.l), 1), p ? P(div(p.c, p.l), 1) : '–') + '</div>' +
       (a < det ? '<div class="note">' + esc(rangeNote(a, det, 'この欄')) + '</div>' : '');
+  }
+
+
+  // LINE配信ごとの実績（月ごとの共有用）。配信は「LINE + 日付8桁」の名前でまとめる（メディア・キャンペーンのどちらに入っていてもよい）
+  function lineKey(srcName) {
+    var p = String(srcName).split(' / ');
+    if (p[0] !== 'line') return null;
+    var m = p[1] || '', c = p.slice(2).join(' / ');
+    if (/^LINE\d{8}/.test(c)) return c;
+    if (/^LINE\d{8}/.test(m)) return m;
+    if (m === 'richmenu') return 'リッチメニュー（' + c + '）';
+    return m + (c && c !== '(not set)' && c !== '(direct)' ? ' / ' + c : '');
+  }
+  function cleanItem(n) {
+    return String(n).replace(/[※●◎〇【].*$/, '').replace(/\/(スペシャル)?セール.*$/, '').replace(/\s+(セール|SALE).*$/, '').trim() || String(n);
+  }
+  function renderLineCamp(a, b, det) {
+    var from = clip(a, det), camp = {}, tot = [0, 0, 0, 0];
+    (D.src || []).forEach(function (r) {
+      if (r[0] < from || r[0] > b) return;
+      var k = lineKey(D.dict.src[r[1]]); if (k == null) return;
+      var o = camp[k] || (camp[k] = {k: k, s: 0, e: 0, pu: 0, rv: 0, items: {}});
+      o.s += r[2]; o.e += r[3]; o.pu += r[4]; o.rv += r[5];
+      tot[0] += r[2]; tot[2] += r[4]; tot[3] += r[5];
+    });
+    (D.lineitem || []).forEach(function (r) {
+      if (r[0] < from || r[0] > b) return;
+      var k = lineKey(D.dict.src[r[1]]); if (k == null) return;
+      var o = camp[k] || (camp[k] = {k: k, s: 0, e: 0, pu: 0, rv: 0, items: {}});
+      var it = D.dict.li[r[2]] || ['', ''], key = it[0];
+      var x = o.items[key] || (o.items[key] = {id: it[0], name: cleanItem(it[1]), n: 0, rv: 0});
+      x.n += r[3]; x.rv += r[4];
+    });
+    var rows = Object.keys(camp).map(function (k) { return camp[k]; }).filter(function (o) { return o.s > 0 || o.rv > 0; });
+    rows.sort(function (x, y) { return y.rv - x.rv || y.s - x.s; });
+    var day = function (k) { var m = /^LINE(\d{4})(\d{2})(\d{2})/.exec(k); return m ? m[1] + '/' + m[2] + '/' + m[3] : ''; };
+    var h = '<tr><th class="l">配信</th><th>配信日</th><th>セッション</th><th>購入</th><th>売上（GA）</th><th>1セッション売上</th></tr>';
+    rows.forEach(function (o, i) {
+      h += '<tr class="camp" data-i="' + i + '"><td class="l">' + esc(o.k) + '</td><td>' + esc(day(o.k)) + '</td><td>' + N(o.s) + '</td><td>' + N(o.pu) + '</td><td>' + Y(o.rv) + '</td><td>' + Y(div(o.rv, o.s)) + '</td></tr>';
+      var its = Object.keys(o.items).map(function (k) { return o.items[k]; }).sort(function (x, y) { return y.rv - x.rv; });
+      h += '<tr class="items" data-for="' + i + '" style="display:none"><td class="l" colspan="6">' + (its.length ? its.map(function (x) { return esc(x.name) + '（' + N(x.n) + '点・' + Y(x.rv) + '）'; }).join('<br>') : '売れた商品はありません') + '</td></tr>';
+    });
+    if (!rows.length) h += '<tr><td class="l" colspan="6">この期間のLINEからの流入はありません</td></tr>';
+    else h += '<tr class="total"><td class="l">LINE合計</td><td></td><td>' + N(tot[0]) + '</td><td>' + N(tot[2]) + '</td><td>' + Y(tot[3]) + '</td><td>' + Y(div(tot[3], tot[0])) + '</td></tr>';
+    el('linecamp').innerHTML = h;
+    el('linecamp').querySelectorAll('tr.camp').forEach(function (tr) {
+      tr.onclick = function () { var d = el('linecamp').querySelector('tr.items[data-for="' + tr.dataset.i + '"]'); var open = d.style.display === 'none'; d.style.display = open ? '' : 'none'; tr.classList.toggle('open', open); };
+    });
+    el('linecampNote').textContent = '月の共有には「先月」ボタンが便利です。配信はURLの「LINE＋日付」の名前でまとめています。商品名からセール文言は省いています。' + rangeNote(a, det, 'この表');
   }
 
   function renderLanding(a, b, hvy) {
