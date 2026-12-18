@@ -24,13 +24,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -q requests pyyaml
+      - run: pip install -q requests pyyaml google-analytics-data
 
       - name: データを作る（数字はログに出さない）
+        env:
+          GA4_SA_KEY: ${{ secrets.GA4_SA_KEY }}
         run: |
           mkdir -p /tmp/site
-          cp dashboard/site/index.html dashboard/site/chart.umd.min.js /tmp/site/
+          cp dashboard/site/index.html dashboard/site/ga.html dashboard/site/chart.umd.min.js /tmp/site/
           python dashboard/build_data.py --out /tmp/site/data.json
+          # GA（サイト分析）の取得に失敗しても、売上データのアップは止めない（前回の ga.json がサーバーに残る）
+          python dashboard/build_ga.py --out /tmp/site/ga.json > /dev/null 2>&1 \
+            && echo "ga.json を作りました" \
+            || { echo "::warning::GA4 のデータを取れなかったので、サイト分析は前回のまま"; rm -f /tmp/site/ga.json; }
 
       - name: bath.co.jp/sales/ にアップ（先にアクセス制限を置いて確かめる）
         env:

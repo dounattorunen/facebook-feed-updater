@@ -11,3 +11,8 @@
 - このリポジトリは公開なので、数字・サーバーのパスはログに出さない
 
 ファイル：build_data.py（データ）／ site/index.html（画面）／ site/chart.umd.min.js（Chart.js 4.4.1, MIT）／ deploy.sh（アップと制限）
+
+## サイト分析（ga.html）
+- build_ga.py が GA4 Data API（プロパティ 262596083）から ga.json を作る。Secrets: GA4_SA_KEY（サービスアカウントの鍵）
+- GA の取得に失敗しても売上データのアップは止めない（サーバーの ga.json は前回のまま）
+- GA の売上・購入数は GA の計測値。売上の正はネクストエンジン（売上タブ）

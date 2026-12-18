@@ -87,6 +87,8 @@ fi
 # 守られていることを確かめたので、画面とデータを置く
 up "$SITE_DIR/chart.umd.min.js" "chart.umd.min.js"
 up "$SITE_DIR/data.json" "data.json"
+[ -f "$SITE_DIR/ga.json" ] && up "$SITE_DIR/ga.json" "ga.json"   # GA を取れなかった回は前回のまま
+up "$SITE_DIR/ga.html" "ga.html"
 up "$SITE_DIR/index.html" "index.html"
 check
 del "_check.html"
