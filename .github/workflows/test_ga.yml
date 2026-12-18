@@ -1,0 +1,33 @@
+name: （試験）GA4データ取得の確認
+# ga-probe ブランチに push したときだけ動く。本番のワークフロー・FTP・ネクストエンジンのトークンには触らない。
+# 結果は暗号化して ga-probe-enc-out ブランチに置く（このリポジトリは公開なので、数字はログに出さない）。
+on:
+  push:
+    branches: [ga-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q google-analytics-data
+      - name: GA4 から取得（出力はファイルへ。ログには件数だけ）
+        env:
+          GA4_SA_KEY: ${{ secrets.GA4_SA_KEY }}
+        run: |
+          python dashboard/build_ga.py --out /tmp/ga.json > /tmp/ga_log.txt 2>&1 || echo "失敗しました（詳細は暗号化した結果に入れています）"
+          head -c 300 /tmp/ga_log.txt | grep -o '^ga.json:.*' || true
+      - name: 暗号化して試験用ブランチに置く
+        run: |
+          mkdir /tmp/pack && cp /tmp/ga_log.txt /tmp/pack/ && { [ -f /tmp/ga.json ] && cp /tmp/ga.json /tmp/pack/ || true; }
+          tar czf /tmp/pack.tgz -C /tmp/pack .
+          openssl cms -encrypt -binary -aes256 -in /tmp/pack.tgz -out /tmp/ga.enc -outform DER dashboard/_ga_probe_cert.pem
+          rm -rf /tmp/pack /tmp/pack.tgz /tmp/ga.json /tmp/ga_log.txt
+          mkdir /tmp/outrepo && cd /tmp/outrepo && git init -q && cp /tmp/ga.enc .
+          git config user.name 'github-actions[bot]'; git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add ga.enc && git commit -qm "ga probe (encrypted)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:refs/heads/ga-probe-enc-out
