@@ -1,0 +1,87 @@
+"""サイト分析（ga.json）から、前日の異常を拾って「朝のお知らせ」の文面を作る
+
+- 送り先は村上さんだけ。異常がない日は送らない（alert = false）
+- このリポジトリは公開なので、数字や文面はログに出さず、--out のファイルにだけ書く
+- メールを送る部分は売上ダッシュボード側（sales_dashboard.yml）が持つ
+
+使い方: python dashboard/ga_alerts.py --ga /tmp/site/ga.json --out /tmp/ga_alert.json
+出力: {"alert": true/false, "subject": "...", "body": "..."}
+"""
+import argparse
+import datetime as dt
+import json
+import re
+import sys
+
+ATC_START = "2026-12-18"     # add_to_cart の計測開始日
+DASH = "https://www.bath.co.jp/sales/ga.html"
+
+
+def build(d):
+    start = dt.date.fromisoformat(d["range"]["from"])
+    i2d = lambda i: (start + dt.timedelta(days=i)).isoformat()   # noqa: E731
+    daily = {r[0]: r for r in d["daily"]}
+    last = max(daily)
+    y = daily[last]
+    prev = [daily[i] for i in range(last - 28, last) if i in daily]
+    avg_s = sum(r[1] for r in prev) / max(len(prev), 1)
+    avg_p = sum(r[3] for r in prev) / max(len(prev), 1)
+    day = i2d(last)
+    items = []
+
+    # 1) 購入・セッションの急減
+    if avg_p and y[3] < avg_p / 2:
+        items.append(f"・前日の購入が {y[3]} 件で、28日平均（{avg_p:.1f}件）の半分を下回っています。カートや購入計測の不具合がないか確認してください。")
+    if avg_s and y[1] < avg_s / 2:
+        items.append(f"・前日のセッションが {y[1]:,} で、28日平均（{avg_s:,.0f}）の半分を下回っています。GAのタグが消えていないか確認してください。")
+
+    # 2) カート投入の計測が止まっていないか
+    if day >= ATC_START and y[5] == 0:
+        items.append("・前日のカート投入（add_to_cart）が0件です。商品ページの計測タグ（任意測定タグ「GA4_add_to_cart」）が外れていないか確認してください。")
+
+    # 3) LINE：UTMの付け忘れ（配信名の無いLINE流入が急に増えた）
+    names = d["dict"]["src"]
+    other_y, other_avg = 0, 0
+    for r in d.get("src", []):
+        p = names[r[1]].split(" / ")
+        if p[0] != "line":
+            continue
+        if re.search(r"LINE\d{8}", " / ".join(p[1:])):
+            continue
+        if p[1] not in ("richmenu", "display"):
+            if r[0] == last:
+                other_y += r[2]
+            elif last - 28 <= r[0] < last:
+                other_avg += r[2] / 28
+    if other_y >= 30 and other_y >= other_avg * 3:
+        items.append(f"・前日、配信名（LINE＋日付）の付いていないLINEからのセッションが {other_y:,} ありました（いつもは1日 {other_avg:.0f} 程度）。配信のURLにUTMを付け忘れていないか確認してください。")
+
+    # 4) 末尾「/」の重複URL
+    sl = d.get("slash_yday") or []
+    if sl:
+        ex = "、".join(f"{p}（{v}回）" for p, v in sl[:5])
+        items.append(f"・前日、末尾に「/」が付いたURLが新しく表示されました：{ex}" + (f" ほか{len(sl) - 5}件" if len(sl) > 5 else "") + "。どこかに「/」付きのリンクが新しくできていないか確認してください。")
+
+    if not items:
+        return {"alert": False}
+    body = (f"{day} のサイト分析で、確認してほしいことが {len(items)} 件あります。\n\n" + "\n\n".join(items) +
+            f"\n\nサイト分析：{DASH}\n（このメールは異常があった日だけ送っています）")
+    return {"alert": True, "subject": f"【サイト分析】{day} 確認してほしいことが{len(items)}件あります", "body": body}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ga", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    try:
+        d = json.load(open(a.ga, encoding="utf-8"))
+        res = build(d) if d.get("v") == 2 else {"alert": False}
+    except Exception:
+        res = {"alert": False, "error": True}
+    json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False)
+    print("お知らせの判定が済みました")   # 中身はログに出さない
+
+
+if __name__ == "__main__":
+    sys.exit(main())
