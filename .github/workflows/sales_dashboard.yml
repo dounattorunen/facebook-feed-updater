@@ -55,7 +55,10 @@ jobs:
           if [ "$H" -lt 5 ] || [ "$H" -gt 12 ]; then echo "朝の回ではないので判定しません"; exit 0; fi
           if grep -qx "$TODAY" dashboard/alert_days.txt 2>/dev/null; then echo "今日は判定済み"; exit 0; fi
           if [ ! -f /tmp/site/ga.json ] || [ ! -f dashboard/ga_alerts.py ]; then echo "ga.json が無いので判定しません"; exit 0; fi
-          python dashboard/ga_alerts.py --ga /tmp/site/ga.json --out /tmp/ga_alert.json
+          # 判定に失敗しても、売上・サイト分析のアップは止めない（次の回でもう一度）
+          if ! python dashboard/ga_alerts.py --ga /tmp/site/ga.json --out /tmp/ga_alert.json > /dev/null 2>&1; then
+            echo "::warning::朝のお知らせの判定に失敗したので、次の回でもう一度"; rm -f /tmp/ga_alert.json; exit 0
+          fi
           set +e; python dashboard/send_alert.py /tmp/ga_alert.json; rc=$?; set -e
           rm -f /tmp/ga_alert.json
           if [ $rc = 1 ]; then echo "::warning::朝のお知らせを送れなかったので、次の回でもう一度"; exit 0; fi
