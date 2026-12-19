@@ -52,15 +52,16 @@ tr.camp{cursor:pointer}tr.camp:hover td{background:#f3f7fb}
 tr.camp td:first-child:before{content:"▸ ";color:var(--sub)}tr.camp.open td:first-child:before{content:"▾ "}
 tr.items td{background:#fafafa;font-size:13px;color:#444}
 tr.total td{font-weight:bold;border-top:2px solid var(--line)}
+td.heat{min-width:56px}
 </style>
 </head>
 <body>
 <header>
   <h1>サイト分析（GA4）</h1>
-  <nav class="tabs"><a href="./">売上</a><a href="ga.html" class="on">サイト分析</a></nav>
+  <nav class="tabs"><a href="./">売上</a><a href="ga.html#site" id="tabSite" class="on">サイト分析</a><a href="ga.html#line" id="tabLine">LINE</a></nav>
   <span class="meta" id="meta">読み込み中…</span>
 </header>
-<main>
+<main id="viewSite">
   <section class="panel">
     <div class="controls">
       <div class="presets" id="presets"></div>
@@ -142,6 +143,30 @@ tr.total td{font-weight:bold;border-top:2px solid var(--line)}
   <section class="panel">
     <h2>重複しているURL<small>末尾の「/」違いなど・直近28日</small></h2>
     <div class="tablewrap"><table id="dups"></table></div>
+  </section>
+</main>
+
+<main id="viewLine" style="display:none">
+  <section class="panel">
+    <h2>昨日のLINE経由のセッション<small id="lnYest"></small></h2>
+    <div class="kpis" id="lnCards"></div>
+    <div class="note">前週同じ曜日と比べています。LINEログインからの戻り（access.line.me）は流入ではないので含めていません。</div>
+  </section>
+
+  <section class="panel">
+    <h2>直近30日の推移<small>日別のセッション。日付の「●」は配信日</small></h2>
+    <div class="chartbox"><canvas id="lnChart"></canvas></div>
+  </section>
+
+  <section class="panel">
+    <h2>配信ごとのセッション<small>直近45日に配信したもの。配信日から何日後に来たか</small></h2>
+    <div class="tablewrap" style="max-height:none"><table id="lnLag"></table></div>
+    <div class="note">配信はURLの「LINE＋日付」の名前でまとめています。翌日以降の数字には、配信のリンクから一度来た人が、後日ブックマークなどから直接来た分も含まれます（GAは直前の流入元に寄せて数えるため）。色が濃いほどセッションが多い日です。</div>
+  </section>
+
+  <section class="panel">
+    <h2>リッチメニュー・LINE広告・その他<small>枠や経路ごと</small></h2>
+    <div class="tablewrap"><table id="lnOther"></table></div>
   </section>
 </main>
 <script>
@@ -464,6 +489,107 @@ tr.total td{font-weight:bold;border-top:2px solid var(--line)}
     ], dups);
   }
 
+
+  // ===== LINE タブ =====
+  var LN_CATS = ['配信', 'リッチメニュー', 'LINE広告', 'その他LINE'];
+  var LN_COLORS = {'配信': '#2f5d8a', 'リッチメニュー': '#7fa3c7', 'LINE広告': '#b9b9b9', 'その他LINE': '#dedede'};
+  // 参照元/メディア/キャンペーン → [区分, 配信名や枠名]（LINEでなければ null）
+  function lnCat(srcName) {
+    var p = String(srcName).split(' / '), src = p[0] || '', m = p[1] || '', c = p.slice(2).join(' / ');
+    if (src === 'access.line.me') return null;                       // LINEログインからの戻り
+    if (src === 'line') {
+      var d = /LINE\d{8}/.exec(c) || /LINE\d{8}/.exec(m);
+      if (d) return ['配信', /^LINE\d{8}/.test(c) ? c : m];
+      if (m === 'richmenu') return ['リッチメニュー', c && c !== '(not set)' ? c : '(名前なし)'];
+      if (m === 'display') return ['LINE広告', c && c !== '(not set)' ? c : 'LINE広告'];
+      return ['その他LINE', 'line / ' + m];
+    }
+    if (/(^|\.)line\.me$|^lin\.ee$|^line\.naver\.jp$|^liff\./.test(src)) return ['その他LINE', src + ' / ' + m];
+    return null;
+  }
+  function lnDate(name) { var m = /LINE(\d{4})(\d{2})(\d{2})/.exec(name); return m ? m[1] + '-' + m[2] + '-' + m[3] : null; }
+  var WD = ['日', '月', '火', '水', '木', '金', '土'];
+  function wd(s) { return WD[new Date(s + 'T00:00:00Z').getUTCDay()]; }
+  var lnChartObj;
+
+  function renderLineView() {
+    var L = LAST(), det = d2i(D.range.detail_from);
+    var catDay = {}, keyDay = {}, keyCat = {};
+    (D.src || []).forEach(function (r) {
+      if (r[0] < det) return;
+      var c = lnCat(D.dict.src[r[1]]); if (!c) return;
+      var cd = catDay[c[0]] || (catDay[c[0]] = {}); cd[r[0]] = (cd[r[0]] || 0) + r[2];
+      var k = c[0] + '|' + c[1]; keyCat[k] = c;
+      var kd = keyDay[k] || (keyDay[k] = {}); kd[r[0]] = (kd[r[0]] || 0) + r[2];
+    });
+    var sumCat = function (cat, day) { return (catDay[cat] || {})[day] || 0; };
+
+    // 昨日のカード
+    el('lnYest').textContent = i2d(L) + '（' + wd(i2d(L)) + '）／比較：' + i2d(L - 7) + '（' + wd(i2d(L - 7)) + '）';
+    var tot = 0, totP = 0;
+    var cards = LN_CATS.map(function (cat) {
+      var v = sumCat(cat, L), pv = sumCat(cat, L - 7); tot += v; totP += pv;
+      return '<div class="kpi"><div class="lb">' + cat + '</div><div class="v">' + N(v) + '</div><div class="cmp">前週 ' + N(pv) + '　' + (pv ? chg(v, pv) : '') + '</div></div>';
+    });
+    el('lnCards').innerHTML = '<div class="kpi" style="border-color:var(--accent)"><div class="lb">LINE経由の合計</div><div class="v">' + N(tot) + '</div><div class="cmp">前週 ' + N(totP) + '　' + (totP ? chg(tot, totP) : '') + '</div></div>' + cards.join('');
+
+    // 直近30日（積み上げ）
+    var sendDays = {};
+    Object.keys(keyCat).forEach(function (k) { if (keyCat[k][0] === '配信') { var sd = lnDate(keyCat[k][1]); if (sd) { var i = d2i(sd); (sendDays[i] = sendDays[i] || []).push(keyCat[k][1]); } } });
+    var labels = [], days = [];
+    for (var i = L - 29; i <= L; i++) { days.push(i); labels.push(jp(i2d(i)) + (sendDays[i] ? '●' : '')); }
+    if (lnChartObj) lnChartObj.destroy();
+    lnChartObj = new Chart(el('lnChart'), {
+      type: 'bar',
+      data: {labels: labels, datasets: LN_CATS.map(function (cat) { return {label: cat, data: days.map(function (dd) { return sumCat(cat, dd); }), backgroundColor: LN_COLORS[cat], stack: 's'}; })},
+      options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+        scales: {x: {stacked: true}, y: {stacked: true, beginAtZero: true, title: {display: true, text: 'セッション'}}},
+        plugins: {tooltip: {callbacks: {footer: function (items) { var dd = days[items[0].dataIndex]; var t = items.reduce(function (a, x) { return a + x.parsed.y; }, 0); return '合計 ' + N(t) + (sendDays[dd] ? '\n配信：' + sendDays[dd].join('、') : ''); }}}}}
+    });
+
+    // 配信ごと（配信日からの日数）
+    var cols = [['当日', 0, 0], ['翌日', 1, 1], ['2日後', 2, 2], ['3日後', 3, 3], ['4〜6日後', 4, 6], ['7日以降', 7, 9999]];
+    var rows = Object.keys(keyCat).filter(function (k) { return keyCat[k][0] === '配信'; }).map(function (k) {
+      var name = keyCat[k][1], sd = lnDate(name), s0 = sd ? d2i(sd) : null, kd = keyDay[k], vals = cols.map(function () { return 0; }), all = 0;
+      Object.keys(kd).forEach(function (dd) { dd = +dd; all += kd[dd]; if (s0 == null || dd < s0) return; var off = dd - s0; cols.forEach(function (c, ci) { if (off >= c[1] && off <= c[2]) vals[ci] += kd[dd]; }); });
+      return {name: name, sd: sd, s0: s0, vals: vals, all: all};
+    }).filter(function (r) { return r.s0 != null && r.s0 >= L - 44; }).sort(function (a, b) { return b.s0 - a.s0; });
+    var max = 1; rows.forEach(function (r) { r.vals.forEach(function (v) { if (v > max) max = v; }); });
+    var h = '<tr><th class="l">配信</th><th>配信日</th>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '<th>合計</th></tr>';
+    rows.forEach(function (r) {
+      h += '<tr><td class="l">' + esc(r.name) + '</td><td>' + esc(r.sd.slice(5).replace('-', '/') + '（' + wd(r.sd) + '）') + '</td>' +
+        r.vals.map(function (v, ci) { var reach = r.s0 + cols[ci][1] <= L; var a = reach && v ? (0.12 + 0.6 * v / max).toFixed(2) : 0; return '<td class="heat" style="background:rgba(47,93,138,' + a + ')">' + (reach ? N(v) : '') + '</td>'; }).join('') +
+        '<td><b>' + N(r.vals.reduce(function (a, b) { return a + b; }, 0)) + '</b></td></tr>';
+    });
+    if (!rows.length) h += '<tr><td class="l" colspan="9">直近45日の配信はありません</td></tr>';
+    el('lnLag').innerHTML = h;
+
+    // リッチメニュー・LINE広告・その他
+    var others = Object.keys(keyCat).filter(function (k) { return keyCat[k][0] !== '配信'; }).map(function (k) {
+      var kd = keyDay[k], s = function (a) { var t = 0; for (var dd = a; dd <= L; dd++) t += kd[dd] || 0; return t; };
+      return {cat: keyCat[k][0], name: keyCat[k][1], y: kd[L] || 0, w: s(L - 6), m: s(L - 29)};
+    }).filter(function (r) { return r.m > 0; }).sort(function (a, b) { return LN_CATS.indexOf(a.cat) - LN_CATS.indexOf(b.cat) || b.m - a.m; });
+    table('lnOther', [
+      {h: '区分', l: 1, v: function (r) { return r.cat; }},
+      {h: '枠・経路', l: 1, v: function (r) { return r.name; }},
+      {h: '昨日', v: function (r) { return r.y; }, f: function (r) { return N(r.y); }},
+      {h: '直近7日', v: function (r) { return r.w; }, f: function (r) { return N(r.w); }},
+      {h: '直近30日', v: function (r) { return r.m; }, f: function (r) { return N(r.m); }}
+    ], others);
+  }
+
+  var lineDrawn = false;
+  function showView() {
+    var line = location.hash === '#line';
+    el('viewSite').style.display = line ? 'none' : '';
+    el('viewLine').style.display = line ? '' : 'none';
+    el('tabSite').classList.toggle('on', !line); el('tabLine').classList.toggle('on', line);
+    if (line && D && !lineDrawn) { lineDrawn = true; try { renderLineView(); } catch (e) { el('lnCards').innerHTML = '<div class="note">表示できませんでした</div>'; } }
+    if (!line && chart) chart.resize();
+  }
+  window.addEventListener('hashchange', showView);
+  showView();
+
   fetch('ga.json?t=' + Date.now(), {credentials: 'same-origin', cache: 'no-store'})
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) {
@@ -477,6 +603,7 @@ tr.total td{font-weight:bold;border-top:2px solid var(--line)}
       el('byCamp').addEventListener('change', render);
       try { renderFixed(); } catch (e) { el('alerts').innerHTML = '<li>注意点を表示できませんでした</li>'; }
       setPreset('28');
+      showView();
     })
     .catch(function () { el('meta').textContent = 'データを読み込めませんでした（前回の更新に失敗した可能性があります）'; });
 })();
