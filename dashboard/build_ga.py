@@ -25,6 +25,7 @@
            段階は view_item（商品を見た）→ add_to_cart（カートに入れた）→ view_cart（カートを見た）→ purchase（購入）
   itematc : [d, 商品番号（dict.item と共通）, カートに入れた点数]
   notes  : [[開始日, 終了日, タイトル, 説明]]  GA4 の「メモ」（管理 > メモ）。施策の記録としてグラフに重ねる
+  slash_yday : [[ページパス, 表示回数]]  前日に初めて表示された（前の28日間には無かった）、末尾が「/」の商品・カテゴリURL（朝のお知らせ用）
              LINE（参照元 line）から来たセッションで売れた商品。月ごとのLINE配信実績の共有用
 
 使い方: python dashboard/build_ga.py --out /tmp/site/ga.json
@@ -204,6 +205,12 @@ def build():
     data["key_events"] = run(c, ["eventName"], ["keyEvents"], cur_s, end, order_metric="keyEvents")
     data["pages28"] = run(c, ["pagePath"], ["screenPageViews"], cur_s, end, order_metric="screenPageViews",
                           limit=500)
+    rx = FilterExpression(filter=Filter(field_name="pagePath", string_filter=Filter.StringFilter(
+        match_type=Filter.StringFilter.MatchType.FULL_REGEXP, value=r"/fs/bath/(c/)?[^/]+/")))
+    seen = {r[0] for r in run(c, ["pagePath"], ["screenPageViews"], end - dt.timedelta(days=28),
+                              end - dt.timedelta(days=1), flt=rx, limit=1000)}
+    data["slash_yday"] = [r for r in run(c, ["pagePath"], ["screenPageViews"], end, end, flt=rx, limit=200)
+                          if r[0] != "/fs/bath/c/" and r[0] not in seen]
 
     data["notes"] = notes(start, end)
     data["dict"] = {k: v.names for k, v in dic.items()}

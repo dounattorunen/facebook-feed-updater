@@ -1,0 +1,32 @@
+name: （試験）GA4データ取得の確認
+# ga-alerts-probe ブランチに push したときだけ動く。本番・FTP・メールには触らない。
+# ga.json とお知らせの文面はどこにも保存しない。ログには判定の結果（あり/なしと種類）だけ出す。
+on:
+  push:
+    branches: [ga-alerts-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q google-analytics-data
+      - name: 取得してお知らせを判定する
+        env:
+          GA4_SA_KEY: ${{ secrets.GA4_SA_KEY }}
+        run: |
+          python dashboard/build_ga.py --out /tmp/ga.json > /tmp/err.txt 2>&1 && echo "取得：OK" || { echo "取得：NG"; grep -oE "(InvalidArgument|PermissionDenied|[A-Za-z]+Error)[^0-9]{0,200}" /tmp/err.txt | head -3; exit 1; }
+          python dashboard/ga_alerts.py --ga /tmp/ga.json --out /tmp/alert.json
+          python - <<'PY'
+          import json
+          d = json.load(open('/tmp/ga.json')); a = json.load(open('/tmp/alert.json'))
+          print('slash_yday：', 'OK' if isinstance(d.get('slash_yday'), list) else 'NG')
+          print('メモ：', '読めなかった' if d.get('notes') is None else '読めた')
+          print('お知らせ：', 'あり' if a.get('alert') else 'なし', '（エラー）' if a.get('error') else '')
+          b = a.get('body', '')
+          for key, lab in [('購入が', '購入の急減'), ('セッションが', 'セッションの急減'), ('カート投入', 'カート投入0件'), ('UTMを付け忘れ', 'UTMの付け忘れ'), ('末尾に「/」', '「/」付きURL')]:
+              if key in b: print('　種類：', lab)
+          PY
+          rm -f /tmp/ga.json /tmp/alert.json /tmp/err.txt
