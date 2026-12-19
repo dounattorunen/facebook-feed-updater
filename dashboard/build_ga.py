@@ -21,6 +21,8 @@
   nores : [d, 検索語番号, 回数]（0件ヒットの検索）                                     名前は dict.q
   line  : [d, ページ番号, セッション, 表示回数]（LINE ID連携の3ページ）                  名前は dict.line
   lineitem : [d, 参照元/メディア/キャンペーン の番号（dict.src と共通）, 商品番号（dict.li）, 購入点数, 売上]
+  lineview : [参照元/メディア/キャンペーン の番号, 商品番号（dict.li）, 閲覧, カート投入, 購入点数, 売上]
+             参照元が line のセッションで見られた商品。直近60日の合計（日付なし）。LINEタブの配信ごとの表で使う
   funnel : [d, デバイス番号（dict.dev と共通）, 段階番号（dict.step）, その段階のイベントがあったセッション数]
            段階は view_item（商品を見た）→ add_to_cart（カートに入れた）→ view_cart（カートを見た）→ purchase（購入）
   itematc : [d, 商品番号（dict.item と共通）, カートに入れた点数]
@@ -199,6 +201,17 @@ def build():
             continue
         li_names.setdefault(r[4], r[5])
         data["lineitem"].append([di(r[0]), dic["src"](f"{r[1]} / {r[2]} / {r[3]}"), dic["li"](r[4]), r[6], r[7]])
+
+    # LINEから来たセッションで「見られた」商品（配信で紹介した商品が売れたかを見る）
+    rows = run(c, ["sessionSource", "sessionMedium", "sessionCampaignName", "itemId", "itemName"],
+               ["itemsViewed", "itemsAddedToCart", "itemsPurchased", "itemRevenue"],
+               end - dt.timedelta(days=59), end, flt=eq("sessionSource", "line"))
+    data["lineview"] = []
+    for r in rows:
+        if not r[5] and not r[7]:
+            continue
+        li_names.setdefault(r[3], r[4])
+        data["lineview"].append([dic["src"](f"{r[0]} / {r[1]} / {r[2]}"), dic["li"](r[3])] + r[5:9])
 
     # 期間を選べない参考情報（直近28日）
     cur_s = end - dt.timedelta(days=27)

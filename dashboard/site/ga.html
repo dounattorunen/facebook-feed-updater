@@ -53,6 +53,7 @@ tr.bad td{background:var(--bad)}tr.warn td{background:var(--warn)}
 tr.camp{cursor:pointer}tr.camp:hover td{background:#f3f7fb}
 tr.camp td:first-child:before{content:"▸ ";color:var(--sub)}tr.camp.open td:first-child:before{content:"▾ "}
 tr.items td{background:#fafafa;font-size:13px;color:#444}
+table.sub{width:100%;margin:4px 0;font-size:12px}table.sub th,table.sub td{padding:3px 6px}table.sub tr.bad td{color:#b3261e}
 tr.total td{font-weight:bold;border-top:2px solid var(--line)}
 td.heat{min-width:56px}
 </style>
@@ -175,9 +176,9 @@ td.heat{min-width:56px}
   </section>
 
   <section class="panel">
-    <h2>配信ごとのセッション<small>直近45日に配信したもの。配信日から何日後に来たか</small></h2>
+    <h2>配信ごとのセッションと購入<small>直近45日に配信したもの。配信日から何日後に来たか。行を押すと、その配信から見られた商品が出ます</small></h2>
     <div class="tablewrap" style="max-height:none"><table id="lnLag"></table></div>
-    <div class="note">配信はURLの「LINE＋日付」の名前でまとめています。翌日以降の数字には、配信のリンクから一度来た人が、後日ブックマークなどから直接来た分も含まれます（GAは直前の流入元に寄せて数えるため）。色が濃いほどセッションが多い日です。</div>
+    <div class="note">配信はURLの「LINE＋日付」の名前でまとめています。翌日以降の数字には、配信のリンクから一度来た人が、後日ブックマークなどから直接来た分も含まれます（GAは直前の流入元に寄せて数えるため）。色が濃いほどセッションが多い日です。<br>「見られた商品」は、その配信から来た人が見た商品を閲覧の多い順に並べています（直近60日分）。よく見られたのに購入0の商品は赤です。カート投入は12/18から数えています。</div>
   </section>
 
   <section class="panel">
@@ -613,6 +614,17 @@ td.heat{min-width:56px}
       var kd = keyDay[k] || (keyDay[k] = {}); kd[r[0]] = (kd[r[0]] || 0) + r[2];
     });
     var sumCat = function (cat, day) { return (catDay[cat] || {})[day] || 0; };
+    var keyBuy = {}, keyItems = {};
+    (D.src || []).forEach(function (r) {
+      var c = lnCat(D.dict.src[r[1]]); if (!c || c[0] !== '配信') return;
+      var k = c[0] + '|' + c[1], o = keyBuy[k] || (keyBuy[k] = [0, 0]); o[0] += r[4]; o[1] += r[5];
+    });
+    (D.lineview || []).forEach(function (r) {
+      var c = lnCat(D.dict.src[r[0]]); if (!c || c[0] !== '配信') return;
+      var k = c[0] + '|' + c[1], it = D.dict.li[r[1]] || ['', ''], m = keyItems[k] || (keyItems[k] = {});
+      var x = m[it[0]] || (m[it[0]] = {id: it[0], name: cleanItem(it[1]), v: 0, a: 0, p: 0, rv: 0});
+      x.v += r[2]; x.a += r[3]; x.p += r[4]; x.rv += r[5];
+    });
 
     // 昨日のカード
     el('lnYest').textContent = i2d(L) + '（' + wd(i2d(L)) + '）／比較：' + i2d(L - 7) + '（' + wd(i2d(L - 7)) + '）';
@@ -642,17 +654,29 @@ td.heat{min-width:56px}
     var rows = Object.keys(keyCat).filter(function (k) { return keyCat[k][0] === '配信'; }).map(function (k) {
       var name = keyCat[k][1], sd = lnDate(name), s0 = sd ? d2i(sd) : null, kd = keyDay[k], vals = cols.map(function () { return 0; }), all = 0;
       Object.keys(kd).forEach(function (dd) { dd = +dd; all += kd[dd]; if (s0 == null || dd < s0) return; var off = dd - s0; cols.forEach(function (c, ci) { if (off >= c[1] && off <= c[2]) vals[ci] += kd[dd]; }); });
-      return {name: name, sd: sd, s0: s0, vals: vals, all: all};
+      return {k: k, name: name, sd: sd, s0: s0, vals: vals, all: all, buy: keyBuy[k] || [0, 0]};
     }).filter(function (r) { return r.s0 != null && r.s0 >= L - 44; }).sort(function (a, b) { return b.s0 - a.s0; });
     var max = 1; rows.forEach(function (r) { r.vals.forEach(function (v) { if (v > max) max = v; }); });
-    var h = '<tr><th class="l">配信</th><th>配信日</th>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '<th>合計</th></tr>';
-    rows.forEach(function (r) {
-      h += '<tr><td class="l">' + esc(r.name) + '</td><td>' + esc(r.sd.slice(5).replace('-', '/') + '（' + wd(r.sd) + '）') + '</td>' +
+    var h = '<tr><th class="l">配信</th><th>配信日</th>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '<th>合計</th><th>購入</th><th>売上（GA）</th></tr>';
+    rows.forEach(function (r, i) {
+      var tot = r.vals.reduce(function (a, b) { return a + b; }, 0);
+      h += '<tr class="camp" data-i="' + i + '"><td class="l">' + esc(r.name) + '</td><td>' + esc(r.sd.slice(5).replace('-', '/') + '（' + wd(r.sd) + '）') + '</td>' +
         r.vals.map(function (v, ci) { var reach = r.s0 + cols[ci][1] <= L; var a = reach && v ? (0.12 + 0.6 * v / max).toFixed(2) : 0; return '<td class="heat" style="background:rgba(47,93,138,' + a + ')">' + (reach ? N(v) : '') + '</td>'; }).join('') +
-        '<td><b>' + N(r.vals.reduce(function (a, b) { return a + b; }, 0)) + '</b></td></tr>';
+        '<td><b>' + N(tot) + '</b></td><td>' + N(r.buy[0]) + '</td><td>' + Y(r.buy[1]) + '</td></tr>';
+      var m = keyItems[r.k] || {}, its = Object.keys(m).map(function (id) { return m[id]; }).sort(function (x, y) { return y.v - x.v || y.rv - x.rv; });
+      var shown = its.slice(0, 15).concat(its.slice(15).filter(function (x) { return x.p > 0; }));
+      var lim = Math.max(15, Math.round(tot * 0.05));
+      var body = shown.length ? '<table class="sub"><tr><th class="l">見られた商品</th><th>閲覧</th><th>カート投入</th><th>購入（点）</th><th>売上</th></tr>' + shown.map(function (x) {
+        return '<tr' + (x.v >= lim && x.p === 0 ? ' class="bad"' : '') + '><td class="l">' + esc(x.name.indexOf(x.id) >= 0 ? x.name : x.id + ' ' + x.name) + '</td><td>' + N(x.v) + '</td><td>' + N(x.a) + '</td><td>' + N(x.p) + '</td><td>' + Y(x.rv) + '</td></tr>';
+      }).join('') + '</table>' + (its.length > shown.length ? '<div class="note">ほか' + N(its.length - shown.length) + '商品（閲覧が少なく購入なし）</div>' : '')
+        : '見られた商品のデータはまだありません（直近60日分を数えています）';
+      h += '<tr class="items" data-for="' + i + '" style="display:none"><td class="l" colspan="11">' + body + '</td></tr>';
     });
-    if (!rows.length) h += '<tr><td class="l" colspan="9">直近45日の配信はありません</td></tr>';
+    if (!rows.length) h += '<tr><td class="l" colspan="11">直近45日の配信はありません</td></tr>';
     el('lnLag').innerHTML = h;
+    el('lnLag').querySelectorAll('tr.camp').forEach(function (tr) {
+      tr.onclick = function () { var d = el('lnLag').querySelector('tr.items[data-for="' + tr.dataset.i + '"]'); var open = d.style.display === 'none'; d.style.display = open ? '' : 'none'; tr.classList.toggle('open', open); };
+    });
 
     // リッチメニュー・LINE広告・その他
     var others = Object.keys(keyCat).filter(function (k) { return keyCat[k][0] !== '配信'; }).map(function (k) {
