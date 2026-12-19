@@ -76,11 +76,16 @@ def main():
     a = ap.parse_args()
     try:
         d = json.load(open(a.ga, encoding="utf-8"))
-        res = build(d) if d.get("v") == 2 else {"alert": False}
+        if d.get("v") != 2:
+            raise ValueError
+        res = build(d)
     except Exception:
-        res = {"alert": False, "error": True}
+        # 判定できなかったときは何も書かずに 1 で終わる（売上側は記録せず、次の回でもう一度判定する）
+        print("お知らせの判定ができませんでした")
+        return 1
     json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False)
     print("お知らせの判定が済みました")   # 中身はログに出さない
+    return 0
 
 
 if __name__ == "__main__":
