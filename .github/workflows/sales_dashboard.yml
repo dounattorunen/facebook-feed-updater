@@ -14,6 +14,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write          # 朝のお知らせを送った日付の記録（日付だけ）
     env:
       PYTHONPATH: ${{ github.workspace }}
       NE_TOKEN_FILE: ${{ github.workspace }}/ne_tokens_out.json
@@ -37,6 +39,31 @@ jobs:
           python dashboard/build_ga.py --out /tmp/site/ga.json > /dev/null 2>&1 \
             && echo "ga.json を作りました" \
             || { echo "::warning::GA4 のデータを取れなかったので、サイト分析は前回のまま"; rm -f /tmp/site/ga.json; }
+
+      # 朝のお知らせ：5時台〜12時台の回で1日1回だけ（5:10 の回で送れなかったときは次の回で）。
+      # ga.json を作れなかった回は判定しない。本文は中身が入るのでログにも成果物にも残さない
+      - name: 朝のお知らせ（サイト分析）
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          ALERT_MAIL_TO: ${{ secrets.ALERT_MAIL_TO }}
+        run: |
+          TODAY=$(TZ=Asia/Tokyo date +%F); H=$(TZ=Asia/Tokyo date +%-H)
+          if [ "$H" -lt 5 ] || [ "$H" -gt 12 ]; then echo "朝の回ではないので判定しません"; exit 0; fi
+          if grep -qx "$TODAY" dashboard/alert_days.txt 2>/dev/null; then echo "今日は判定済み"; exit 0; fi
+          if [ ! -f /tmp/site/ga.json ] || [ ! -f dashboard/ga_alerts.py ]; then echo "ga.json が無いので判定しません"; exit 0; fi
+          python dashboard/ga_alerts.py --ga /tmp/site/ga.json --out /tmp/ga_alert.json
+          set +e; python dashboard/send_alert.py /tmp/ga_alert.json; rc=$?; set -e
+          rm -f /tmp/ga_alert.json
+          if [ $rc = 1 ]; then echo "::warning::朝のお知らせを送れなかったので、次の回でもう一度"; exit 0; fi
+          echo "$TODAY" >> dashboard/alert_days.txt
+          sort -u dashboard/alert_days.txt | tail -60 > /tmp/a && mv /tmp/a dashboard/alert_days.txt
+          git config user.name 'github-actions[bot]'; git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add dashboard/alert_days.txt
+          git commit -qm "朝のお知らせの判定: $TODAY" && for i in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 10; done || true
 
       - name: bath.co.jp/sales/ にアップ（先にアクセス制限を置いて確かめる）
         env:
