@@ -26,6 +26,7 @@ jobs:
           print('メモ：', '読めなかった' if d.get('notes') is None else '読めた')
           print('お知らせ：', 'あり' if a.get('alert') else 'なし', '（エラー）' if a.get('error') else '')
           b = a.get('body', '')
+          for key, lab in [('購入が', '購入の急減'), ('セッションが', 'セッションの急減'), ('カート投入', 'カート投入0件'), ('UTMを付け忘れ', 'UTMの付け忘れ'), ('末尾に「/」', '「/」付きURL')]:
               if key in b: print('　種類：', lab)
           PY
           rm -f /tmp/ga.json /tmp/alert.json /tmp/err.txt
