@@ -21,6 +21,10 @@
   nores : [d, 検索語番号, 回数]（0件ヒットの検索）                                     名前は dict.q
   line  : [d, ページ番号, セッション, 表示回数]（LINE ID連携の3ページ）                  名前は dict.line
   lineitem : [d, 参照元/メディア/キャンペーン の番号（dict.src と共通）, 商品番号（dict.li）, 購入点数, 売上]
+  funnel : [d, デバイス番号（dict.dev と共通）, 段階番号（dict.step）, その段階のイベントがあったセッション数]
+           段階は view_item（商品を見た）→ add_to_cart（カートに入れた）→ view_cart（カートを見た）→ purchase（購入）
+  itematc : [d, 商品番号（dict.item と共通）, カートに入れた点数]
+  notes  : [[開始日, 終了日, タイトル, 説明]]  GA4 の「メモ」（管理 > メモ）。施策の記録としてグラフに重ねる
              LINE（参照元 line）から来たセッションで売れた商品。月ごとのLINE配信実績の共有用
 
 使い方: python dashboard/build_ga.py --out /tmp/site/ga.json
@@ -113,7 +117,7 @@ def build():
     data = {"v": 2, "generated_at": dt.datetime.now(JST).isoformat(timespec="minutes"), "property": PROPERTY,
             "range": {"from": str(start), "detail_from": str(det), "heavy_from": str(hvy), "to": str(end)},
             "note": "GAの売上・購入数はGAの計測値（ネクストエンジンの売上とは一致しない）"}
-    dic = {k: Dic() for k in ["src", "ch", "dev", "lp", "ev", "q", "line", "li"]}
+    dic = {k: Dic() for k in ["src", "ch", "dev", "lp", "ev", "q", "line", "li", "step"]}
 
     # 全体の日別
     data["daily"] = sorted([di(r[0])] + r[1:] for r in run(
@@ -157,6 +161,21 @@ def build():
     data["item"] = [[k[0], k[1]] + v for k, v in sorted(agg.items())]
     data_item_names = [[k, names[k]] for k in ids]
 
+    # 商品ごとのカート投入（add_to_cart は 2026-12-18 から計測）
+    agg = {}
+    for r in run(c, ["date", "itemId"], ["itemsAddedToCart"], hvy, end, flt=in_list("itemId", ids)):
+        if r[2]:
+            key = (di(r[0]), item_idx[r[1]])
+            agg[key] = agg.get(key, 0) + r[2]
+    data["itematc"] = [[k[0], k[1], v] for k, v in sorted(agg.items())]
+
+    # 購入までの流れ（その段階のイベントがあったセッション数。デバイス別・日別）
+    for st in ["view_item", "add_to_cart", "view_cart", "purchase"]:
+        dic["step"](st)
+    data["funnel"] = [[di(r[0]), dic["dev"](r[1]), dic["step"](r[2]), r[3]] for r in run(
+        c, ["date", "deviceCategory", "eventName"], ["sessions"], det, end,
+        flt=in_list("eventName", ["view_item", "add_to_cart", "view_cart", "purchase"]))]
+
     # イベント（日別）
     data["ev"] = [[di(r[0]), dic["ev"](r[1])] + r[2:] for r in run(
         c, ["date", "eventName"], ["eventCount"], det, end)]
@@ -186,10 +205,49 @@ def build():
     data["pages28"] = run(c, ["pagePath"], ["screenPageViews"], cur_s, end, order_metric="screenPageViews",
                           limit=500)
 
+    data["notes"] = notes(start, end)
     data["dict"] = {k: v.names for k, v in dic.items()}
     data["dict"]["item"] = data_item_names
     data["dict"]["li"] = [[k, li_names.get(k, "")] for k in dic["li"].names]
     return data
+
+
+def notes(start, end):
+    """GA4 の「メモ」を読む（Admin API）。読めなくてもダッシュボードは動くので、失敗したら空にする"""
+    try:
+        from google.auth.transport.requests import AuthorizedSession
+        info = json.loads(os.environ["GA4_SA_KEY"])
+        cred = service_account.Credentials.from_service_account_info(
+            info, scopes=["https://www.googleapis.com/auth/analytics.readonly"])
+        ses = AuthorizedSession(cred)
+        url = f"https://analyticsadmin.googleapis.com/v1alpha/{PROPERTY}/reportingDataAnnotations"
+        out, token = [], ""
+        for _ in range(20):
+            res = ses.get(url, params={"pageSize": 200, "pageToken": token}, timeout=30)
+            res.raise_for_status()
+            j = res.json()
+            for a in j.get("reportingDataAnnotations", []):
+                if a.get("systemGenerated"):
+                    continue
+                if a.get("annotationDate"):
+                    d = a["annotationDate"]
+                    s = e = f'{d["year"]:04d}-{d["month"]:02d}-{d["day"]:02d}'
+                else:
+                    r = a.get("annotationDateRange") or {}
+                    sd, ed = r.get("startDate") or {}, r.get("endDate") or {}
+                    if not sd:
+                        continue
+                    s = f'{sd["year"]:04d}-{sd["month"]:02d}-{sd["day"]:02d}'
+                    e = f'{ed["year"]:04d}-{ed["month"]:02d}-{ed["day"]:02d}' if ed else s
+                if e < str(start) or s > str(end):
+                    continue
+                out.append([s, e, a.get("title", ""), a.get("description", "")])
+            token = j.get("nextPageToken", "")
+            if not token:
+                break
+        return sorted(out)
+    except Exception:
+        return None     # None = 読めなかった（[] = メモがない）
 
 
 def main():

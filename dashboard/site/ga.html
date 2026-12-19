@@ -47,6 +47,8 @@ tr.bad td{background:var(--bad)}tr.warn td{background:var(--warn)}
 .funnel .st{border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:150px}
 .funnel .st b{font-size:22px;display:block}
 .funnel .arr{color:var(--sub)}
+.funnel .st .rate{font-size:12px;color:var(--sub);display:block}
+.notes-mark{color:#b5651d}
 .opt{font-size:13px;color:var(--sub);margin-left:8px;font-weight:normal}
 tr.camp{cursor:pointer}tr.camp:hover td{background:#f3f7fb}
 tr.camp td:first-child:before{content:"▸ ";color:var(--sub)}tr.camp.open td:first-child:before{content:"▾ "}
@@ -84,6 +86,20 @@ td.heat{min-width:56px}
   <section class="panel">
     <h2>推移<small id="chartSub"></small></h2>
     <div class="chartbox"><canvas id="chart"></canvas></div>
+    <div class="note" id="notesList"></div>
+  </section>
+
+  <section class="panel">
+    <h2>購入までの流れ<small>その段階まで進んだセッション数</small></h2>
+    <div id="funnel"></div>
+    <div class="tablewrap" style="margin-top:12px"><table id="funnelDev"></table></div>
+    <div class="note" id="funnelNote"></div>
+  </section>
+
+  <section class="panel">
+    <h2>カートに入れたのに買われていない商品<small id="cartSub"></small></h2>
+    <div class="tablewrap"><table id="cartItems"></table></div>
+    <div class="note">カートに入れた点数に対して、購入された点数が少ない商品です。送料・サイズ・在庫・価格などで止まっていないか確認してください。カート投入は 2026/12/18 から計測しています。</div>
   </section>
 
   <section class="panel">
@@ -257,6 +273,8 @@ td.heat{min-width:56px}
     var det = d2i(D.range.detail_from), hvy = d2i(D.range.heavy_from);
     safe('kpis', function () { renderKpis(cur, prv, yoy); });
     safe('chart', function () { renderChart(a, b, ya); });
+    safe('funnelDev', function () { renderFunnel(a, b, det); });
+    safe('cartItems', function () { renderCartItems(a, b, hvy); });
     safe('src', function () { renderSrc(a, b, pa, pb, det); });
     safe('ch', function () { renderSmall('ch', D.ch, D.dict.ch, a, b, det); });
     safe('dev', function () { renderSmall('dev', D.dev, D.dict.dev, a, b, det); });
@@ -292,7 +310,7 @@ td.heat{min-width:56px}
     if (!monthly) {
       for (var i = 0; i < len; i++) {
         var r = byDay[a + i], yr = byDay[ya + i];
-        labels.push(jp(i2d(a + i))); s.push(r ? r[1] : 0); pu.push(r ? r[3] : 0); ys.push(yr ? yr[1] : null);
+        labels.push(jp(i2d(a + i)) + (noteOn(a + i).length ? '◆' : '')); s.push(r ? r[1] : 0); pu.push(r ? r[3] : 0); ys.push(yr ? yr[1] : null);
       }
     } else {
       var mk = {}, order = [];
@@ -312,8 +330,80 @@ td.heat{min-width:56px}
         {type: 'line', label: '前年同期のセッション', data: ys, borderColor: '#b0b0b0', backgroundColor: '#b0b0b0', pointRadius: 0, borderWidth: 2, yAxisID: 'y', spanGaps: true, order: 2},
         {type: 'line', label: '購入数（GA）', data: pu, borderColor: '#2f5d8a', backgroundColor: '#2f5d8a', pointRadius: len === 1 ? 3 : 0, tension: .2, yAxisID: 'y2', order: 1}]},
       options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
-        scales: {y: {position: 'left', beginAtZero: true, title: {display: true, text: 'セッション'}}, y2: {position: 'right', beginAtZero: true, grid: {drawOnChartArea: false}, title: {display: true, text: '購入数'}}}}
+        scales: {y: {position: 'left', beginAtZero: true, title: {display: true, text: 'セッション'}}, y2: {position: 'right', beginAtZero: true, grid: {drawOnChartArea: false}, title: {display: true, text: '購入数'}}},
+        plugins: {tooltip: {callbacks: {footer: function (items) { if (monthly) return ''; var n = noteOn(a + items[0].dataIndex); return n.length ? 'メモ：' + n.map(function (x) { return x[2]; }).join('、') : ''; }}}}}
     });
+    renderNotesList(a, b);
+  }
+
+  // ---- GA4 の「メモ」（施策の記録） ----
+  function noteOn(day) {
+    var dd = i2d(day);
+    return (D.notes || []).filter(function (n) { return n[0] <= dd && dd <= n[1]; });
+  }
+  function renderNotesList(a, b) {
+    if (D.notes == null) { el('notesList').textContent = '日付の「◆」はGA4のメモ（施策の記録）。※いまはメモを読み込めていません（設定待ち）。'; return; }
+    var A = i2d(a), B = i2d(b);
+    var ns = D.notes.filter(function (n) { return n[1] >= A && n[0] <= B; });
+    el('notesList').innerHTML = '日付の「◆」はGA4のメモ（施策の記録）です。GAの「管理 → メモ」で追加できます。' +
+      (ns.length ? '<br>' + ns.map(function (n) { return '<span class="notes-mark">◆</span> ' + esc(n[0].slice(5).replace('-', '/') + (n[1] !== n[0] ? '〜' + n[1].slice(5).replace('-', '/') : '')) + '　' + esc(n[2]) + (n[3] ? '（' + esc(n[3]) + '）' : ''); }).join('<br>') : '');
+  }
+
+  // ---- 購入までの流れ ----
+  var STEP_LABEL = {view_item: '商品を見た', add_to_cart: 'カートに入れた', view_cart: 'カートを見た', purchase: '購入'};
+  function renderFunnel(a, b, det) {
+    // カート投入は 2026-12-18 から計測。それより前を混ぜると割合が崩れるので、この欄は 12/18 以降だけで数える
+    var atcStart = d2i('2026-12-18'), from = Math.max(clip(a, det), atcStart), steps = D.dict.step || [], devs = D.dict.dev || [];
+    if (from > b) { el('funnel').innerHTML = '<div class="note">カート投入は 2026/12/18 から計測しているので、この期間は表示できません。</div>'; el('funnelDev').innerHTML = ''; el('funnelNote').textContent = ''; return; }
+    var byDev = {}, all = {};
+    (D.funnel || []).forEach(function (r) {
+      if (r[0] < from || r[0] > b) return;
+      var o = byDev[r[1]] || (byDev[r[1]] = {}); o[r[2]] = (o[r[2]] || 0) + r[3];
+      all[r[2]] = (all[r[2]] || 0) + r[3];
+    });
+    var sesDev = sumBy(D.dev, from, b, 1), sesAll = 0; Object.keys(sesDev).forEach(function (k) { sesAll += sesDev[k][0]; });
+    var order = ['view_item', 'add_to_cart', 'view_cart', 'purchase'].map(function (n) { return steps.indexOf(n); });
+    var vals = [sesAll].concat(order.map(function (i) { return all[i] || 0; }));
+    var labs = ['セッション'].concat(['view_item', 'add_to_cart', 'view_cart', 'purchase'].map(function (n) { return STEP_LABEL[n]; }));
+    el('funnel').innerHTML = '<div class="funnel">' + vals.map(function (v, i) {
+      return (i ? '<span class="arr">→</span>' : '') + '<div class="st">' + labs[i] + '<b>' + N(v) + '</b>' +
+        (i ? '<span class="rate">セッションの ' + P(div(v, vals[0]), 1) + '</span>' : '<span class="rate">&nbsp;</span>') + '</div>';
+    }).join('') + '</div>';
+    var rows = Object.keys(sesDev).map(function (di) {
+      var o = byDev[di] || {}, f = function (n) { return o[steps.indexOf(n)] || 0; };
+      return {k: devs[+di], s: sesDev[di][0], vi: f('view_item'), atc: f('add_to_cart'), vc: f('view_cart'), pu: f('purchase')};
+    }).filter(function (r) { return r.s > 0; }).sort(function (x, y) { return y.s - x.s; });
+    var pc = function (x, y) { return P(div(x, y), 1); };
+    table('funnelDev', [
+      {h: 'デバイス', l: 1, v: function (r) { return r.k; }},
+      {h: 'セッション', v: function (r) { return r.s; }, f: function (r) { return N(r.s); }},
+      {h: '商品を見た', v: function (r) { return div(r.vi, r.s); }, f: function (r) { return pc(r.vi, r.s); }},
+      {h: 'カートに入れた', v: function (r) { return div(r.atc, r.s); }, f: function (r) { return pc(r.atc, r.s); }},
+      {h: 'カートを見た', v: function (r) { return div(r.vc, r.s); }, f: function (r) { return pc(r.vc, r.s); }},
+      {h: '購入', v: function (r) { return div(r.pu, r.s); }, f: function (r) { return P(div(r.pu, r.s)); }},
+      {h: '商品を見た→カート', v: function (r) { return div(r.atc, r.vi); }, f: function (r) { return pc(r.atc, r.vi); }},
+      {h: 'カートを見た→購入', v: function (r) { return div(r.pu, r.vc); }, f: function (r) { return pc(r.pu, r.vc); }}
+    ], rows);
+    el('funnelNote').textContent = '％はセッションのうち、その段階まで進んだ割合です（その段階のイベントがあったセッション）。カートは前回の訪問で入れた分も残るので、「カートを見た」が「カートに入れた」より多くなることがあります。' +
+      (from > clip(a, det) ? 'カート投入は 2026/12/18 から計測しているので、この欄は ' + i2d(from) + '〜' + i2d(b) + ' で集計しています。' : '');
+  }
+
+  // ---- カートに入れたのに買われていない商品 ----
+  function renderCartItems(a, b, hvy) {
+    var from = clip(a, hvy), atc = sumBy(D.itematc, from, b, 1), it = sumBy(D.item, from, b, 3);
+    var rs = Object.keys(atc).map(function (i) {
+      var p = it[i] || [0, 0, 0], x = D.dict.item[+i] || ['', ''];
+      return {id: x[0], name: String(x[1]).replace(/[※\/].*$/, ''), v: p[0], c: atc[i][0], pu: p[1]};
+    }).filter(function (r) { return r.c >= 3 && r.pu < r.c; }).sort(function (x, y) { return (y.c - y.pu) - (x.c - x.pu); }).slice(0, 50);
+    table('cartItems', [
+      {h: '品番', v: function (r) { return r.id; }},
+      {h: '商品名', l: 1, v: function (r) { return r.name; }},
+      {h: '閲覧', v: function (r) { return r.v; }, f: function (r) { return N(r.v); }},
+      {h: 'カート投入', v: function (r) { return r.c; }, f: function (r) { return N(r.c); }},
+      {h: '購入', v: function (r) { return r.pu; }, f: function (r) { return N(r.pu); }},
+      {h: '購入/カート', v: function (r) { return div(r.pu, r.c); }, f: function (r) { return P(div(r.pu, r.c), 0); }}
+    ], rs);
+    el('cartSub').textContent = 'カート投入3点以上';
   }
 
   function clip(a, from) { return Math.max(a, from); }
@@ -537,14 +627,14 @@ td.heat{min-width:56px}
     var sendDays = {};
     Object.keys(keyCat).forEach(function (k) { if (keyCat[k][0] === '配信') { var sd = lnDate(keyCat[k][1]); if (sd) { var i = d2i(sd); (sendDays[i] = sendDays[i] || []).push(keyCat[k][1]); } } });
     var labels = [], days = [];
-    for (var i = L - 29; i <= L; i++) { days.push(i); labels.push(jp(i2d(i)) + (sendDays[i] ? '●' : '')); }
+    for (var i = L - 29; i <= L; i++) { days.push(i); labels.push(jp(i2d(i)) + (sendDays[i] ? '●' : '') + (noteOn(i).length ? '◆' : '')); }
     if (lnChartObj) lnChartObj.destroy();
     lnChartObj = new Chart(el('lnChart'), {
       type: 'bar',
       data: {labels: labels, datasets: LN_CATS.map(function (cat) { return {label: cat, data: days.map(function (dd) { return sumCat(cat, dd); }), backgroundColor: LN_COLORS[cat], stack: 's'}; })},
       options: {maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
         scales: {x: {stacked: true}, y: {stacked: true, beginAtZero: true, title: {display: true, text: 'セッション'}}},
-        plugins: {tooltip: {callbacks: {footer: function (items) { var dd = days[items[0].dataIndex]; var t = items.reduce(function (a, x) { return a + x.parsed.y; }, 0); return '合計 ' + N(t) + (sendDays[dd] ? '\n配信：' + sendDays[dd].join('、') : ''); }}}}}
+        plugins: {tooltip: {callbacks: {footer: function (items) { var dd = days[items[0].dataIndex]; var t = items.reduce(function (a, x) { return a + x.parsed.y; }, 0); var nt = noteOn(dd); return '合計 ' + N(t) + (sendDays[dd] ? '\n配信：' + sendDays[dd].join('、') : '') + (nt.length ? '\nメモ：' + nt.map(function (x) { return x[2]; }).join('、') : ''); }}}}}
     });
 
     // 配信ごと（配信日からの日数）
