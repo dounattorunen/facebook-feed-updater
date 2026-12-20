@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-16",
+ "updated": "2026-12-21",
  "period": {
-  "start": "2026-11-18",
-  "end": "2026-12-15"
+  "start": "2026-11-23",
+  "end": "2026-12-20"
  },
  "all": [
   {
@@ -74,8 +74,8 @@
    ],
    "rating": null,
    "review_count": 0,
-   "prev": 8,
-   "move": "up"
+   "prev": 4,
+   "move": "same"
   },
   {
    "rank": 5,
@@ -97,74 +97,6 @@
   },
   {
    "rank": 6,
-   "id": "674283",
-   "url": "https://www.bath-ec.com/fs/bath/674283",
-   "image": "https://bath.fs-storage.jp/fs2cabinet/674/674283/674283-m-01-pl.jpg",
-   "brand": "クロールバリエ",
-   "name": "甲ボアリボンローファー",
-   "top_name": "No.674283 クロールバリエ 甲ボアリボンローファー【2026秋冬新作・新色】【2E】",
-   "code": "No.674283",
-   "price": 15400,
-   "tags": [
-    "洗える"
-   ],
-   "rating": null,
-   "review_count": 0,
-   "prev": 4,
-   "move": "down"
-  },
-  {
-   "rank": 7,
-   "id": "960101",
-   "url": "https://www.bath-ec.com/fs/bath/960101",
-   "image": "https://bath.fs-storage.jp/fs2cabinet/960/960101/960101-m-01-pl.jpg",
-   "brand": "バスルーム",
-   "name": "オールウェザー レイン スニーカー",
-   "top_name": "No.960101 バスルーム オールウェザー レイン スニーカー【定番人気商品】",
-   "code": "No.960101",
-   "price": 13200,
-   "tags": [
-    "オールウェザー"
-   ],
-   "rating": 4.6,
-   "review_count": 28,
-   "prev": 6,
-   "move": "down"
-  },
-  {
-   "rank": 8,
-   "id": "678330",
-   "url": "https://www.bath-ec.com/fs/bath/678330",
-   "image": "https://bath.fs-storage.jp/fs2cabinet/678/678330/678330-m-01-pl.jpg",
-   "brand": "バスクラフト",
-   "name": "モカシンローファー",
-   "top_name": "No.678330 バスクラフト モカシンローファー【2E】",
-   "code": "No.678330",
-   "price": 9900,
-   "tags": [],
-   "rating": null,
-   "review_count": 0,
-   "prev": 10,
-   "move": "up"
-  },
-  {
-   "rank": 9,
-   "id": "674280",
-   "url": "https://www.bath-ec.com/fs/bath/674280",
-   "image": "https://bath.fs-storage.jp/fs2cabinet/674/674280/674280-m-01-pl.jpg",
-   "brand": "クロールバリエ",
-   "name": "らく履き スニーカーローファー",
-   "top_name": "No.674280 クロールバリエ らく履き スニーカーローファー 【2026秋冬新作・新色】",
-   "code": "No.674280",
-   "price": 16500,
-   "tags": [],
-   "rating": null,
-   "review_count": 0,
-   "prev": null,
-   "move": "new"
-  },
-  {
-   "rank": 10,
    "id": "554101",
    "url": "https://www.bath-ec.com/fs/bath/554101",
    "image": "https://bath.fs-storage.jp/fs2cabinet/554/554101/554101-m-01-pl.jpg",
@@ -178,6 +110,76 @@
    "review_count": 0,
    "prev": null,
    "move": "new"
+  },
+  {
+   "rank": 7,
+   "id": "674283",
+   "url": "https://www.bath-ec.com/fs/bath/674283",
+   "image": "https://bath.fs-storage.jp/fs2cabinet/674/674283/674283-m-01-pl.jpg",
+   "brand": "クロールバリエ",
+   "name": "甲ボアリボンローファー",
+   "top_name": "No.674283 クロールバリエ 甲ボアリボンローファー【2026秋冬新作・新色】【2E】",
+   "code": "No.674283",
+   "price": 15400,
+   "tags": [
+    "洗える"
+   ],
+   "rating": null,
+   "review_count": 0,
+   "prev": 6,
+   "move": "down"
+  },
+  {
+   "rank": 8,
+   "id": "474281",
+   "url": "https://www.bath-ec.com/fs/bath/474281",
+   "image": "https://bath.fs-storage.jp/fs2cabinet/474/474281/474281-m-01-pl.jpg",
+   "brand": "クロールバリエ",
+   "name": "モカシンローファー",
+   "top_name": "No.474281 クロールバリエ モカシンローファー【2E】",
+   "code": "No.474281",
+   "price": 13750,
+   "tags": [
+    "洗える"
+   ],
+   "rating": null,
+   "review_count": 0,
+   "prev": null,
+   "move": "new"
+  },
+  {
+   "rank": 9,
+   "id": "374284",
+   "url": "https://www.bath-ec.com/fs/bath/374284",
+   "image": "https://bath.fs-storage.jp/fs2cabinet/374/374284/374284-m-01-pl.jpg",
+   "brand": "クロールバリエ",
+   "name": "軽量 ソフト スクエアスリッポン",
+   "top_name": "No.374284クロールバリエ軽量 ソフト スクエアスリッポン",
+   "code": "No.374284",
+   "price": 14300,
+   "tags": [],
+   "rating": null,
+   "review_count": 0,
+   "prev": null,
+   "move": "new"
+  },
+  {
+   "rank": 10,
+   "id": "960101",
+   "url": "https://www.bath-ec.com/fs/bath/960101",
+   "image": "https://bath.fs-storage.jp/fs2cabinet/960/960101/960101-m-01-pl.jpg",
+   "brand": "バスルーム",
+   "name": "オールウェザー レイン スニーカー",
+   "top_name": "No.960101 バスルーム オールウェザー レイン スニーカー【定番人気商品】",
+   "code": "No.960101",
+   "price": 13200,
+   "tags": [
+    "オールウェザー"
+   ],
+   "rating": 4.6,
+   "review_count": 28,
+   "prev": 7,
+   "move": "down"
   }
  ],
  "categories": [
@@ -224,26 +226,6 @@
     },
     {
      "rank": 3,
-     "id": "574281",
-     "url": "https://www.bath-ec.com/fs/bath/574281",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/574/574281/574281-m-01-pl.jpg",
-     "brand": "クロールバリエ",
-     "name": "軽量シャーリングストラップ パンプス",
-     "top_name": "No.574281 クロールバリエ 軽量シャーリングストラップ パンプス【定番人気商品】",
-     "code": "No.574281",
-     "price": 13750,
-     "tags": [
-      "3E相当",
-      "軽量",
-      "洗える"
-     ],
-     "rating": 5.0,
-     "review_count": 3,
-     "prev": 3,
-     "move": "same"
-    },
-    {
-     "rank": 4,
      "id": "674281",
      "url": "https://www.bath-ec.com/fs/bath/674281",
      "image": "https://bath.fs-storage.jp/fs2cabinet/674/674281/674281-m-01-pl.jpg",
@@ -260,10 +242,10 @@
      "rating": null,
      "review_count": 0,
      "prev": 4,
-     "move": "same"
+     "move": "up"
     },
     {
-     "rank": 5,
+     "rank": 4,
      "id": "444230n",
      "url": "https://www.bath-ec.com/fs/bath/444230n",
      "image": "https://bath.fs-storage.jp/fs2cabinet/444/444230n/444230n-m-01-pl.jpg",
@@ -278,19 +260,19 @@
      ],
      "rating": null,
      "review_count": 0,
-     "prev": 6,
+     "prev": 5,
      "move": "up"
     },
     {
-     "rank": 6,
-     "id": "385nu",
-     "url": "https://www.bath-ec.com/fs/bath/385nu",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/385/385nu/385nu-m-01-pl.jpg",
+     "rank": 5,
+     "id": "444230d",
+     "url": "https://www.bath-ec.com/fs/bath/444230d",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/444/444230d/444230d-m-01-pl.jpg",
      "brand": "クロールバリエ",
-     "name": "軽量パンプス(WEB/直営店限定カラー)",
-     "top_name": "No.385nu クロールバリエ 軽量パンプス【定番人気商品】(WEB/直営店限定カラー)",
-     "code": "No.385NU",
-     "price": 13200,
+     "name": "/944201 クロールバリエ スクエアトゥバレエパンプス (ラインストーン)",
+     "top_name": "No.444230D/944201 クロールバリエ スクエアトゥバレエパンプス (ラインストーン)",
+     "code": "No.444230D",
+     "price": 15400,
      "tags": [],
      "rating": null,
      "review_count": 0,
@@ -298,7 +280,7 @@
      "move": "up"
     },
     {
-     "rank": 7,
+     "rank": 6,
      "id": "654131",
      "url": "https://www.bath-ec.com/fs/bath/654131",
      "image": "https://bath.fs-storage.jp/fs2cabinet/654/654131/654131-m-01-pl.jpg",
@@ -313,6 +295,22 @@
      ],
      "rating": 4.5,
      "review_count": 2,
+     "prev": 8,
+     "move": "up"
+    },
+    {
+     "rank": 7,
+     "id": "385nu",
+     "url": "https://www.bath-ec.com/fs/bath/385nu",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/385/385nu/385nu-m-01-pl.jpg",
+     "brand": "クロールバリエ",
+     "name": "軽量パンプス(WEB/直営店限定カラー)",
+     "top_name": "No.385nu クロールバリエ 軽量パンプス【定番人気商品】(WEB/直営店限定カラー)",
+     "code": "No.385NU",
+     "price": 13200,
+     "tags": [],
+     "rating": null,
+     "review_count": 0,
      "prev": 7,
      "move": "same"
     },
@@ -329,27 +327,11 @@
      "tags": [],
      "rating": null,
      "review_count": 0,
-     "prev": 5,
+     "prev": 6,
      "move": "down"
     },
     {
      "rank": 9,
-     "id": "444230d",
-     "url": "https://www.bath-ec.com/fs/bath/444230d",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/444/444230d/444230d-m-01-pl.jpg",
-     "brand": "クロールバリエ",
-     "name": "/944201 クロールバリエ スクエアトゥバレエパンプス (ラインストーン)",
-     "top_name": "No.444230D/944201 クロールバリエ スクエアトゥバレエパンプス (ラインストーン)",
-     "code": "No.444230D",
-     "price": 15400,
-     "tags": [],
-     "rating": null,
-     "review_count": 0,
-     "prev": 8,
-     "move": "down"
-    },
-    {
-     "rank": 10,
      "id": "329601",
      "url": "https://www.bath-ec.com/fs/bath/329601",
      "image": "https://bath.fs-storage.jp/fs2cabinet/329/329601/329601-m-01-pl.jpg",
@@ -362,7 +344,27 @@
      "rating": null,
      "review_count": 0,
      "prev": 10,
-     "move": "same"
+     "move": "up"
+    },
+    {
+     "rank": 10,
+     "id": "574281",
+     "url": "https://www.bath-ec.com/fs/bath/574281",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/574/574281/574281-m-01-pl.jpg",
+     "brand": "クロールバリエ",
+     "name": "軽量シャーリングストラップ パンプス",
+     "top_name": "No.574281 クロールバリエ 軽量シャーリングストラップ パンプス【定番人気商品】",
+     "code": "No.574281",
+     "price": 13750,
+     "tags": [
+      "3E相当",
+      "軽量",
+      "洗える"
+     ],
+     "rating": 5.0,
+     "review_count": 3,
+     "prev": 3,
+     "move": "down"
     }
    ]
   },
@@ -424,38 +426,6 @@
     },
     {
      "rank": 4,
-     "id": "678330",
-     "url": "https://www.bath-ec.com/fs/bath/678330",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/678/678330/678330-m-01-pl.jpg",
-     "brand": "バスクラフト",
-     "name": "モカシンローファー",
-     "top_name": "No.678330 バスクラフト モカシンローファー【2E】",
-     "code": "No.678330",
-     "price": 9900,
-     "tags": [],
-     "rating": null,
-     "review_count": 0,
-     "prev": 6,
-     "move": "up"
-    },
-    {
-     "rank": 5,
-     "id": "674280",
-     "url": "https://www.bath-ec.com/fs/bath/674280",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/674/674280/674280-m-01-pl.jpg",
-     "brand": "クロールバリエ",
-     "name": "らく履き スニーカーローファー",
-     "top_name": "No.674280 クロールバリエ らく履き スニーカーローファー 【2026秋冬新作・新色】",
-     "code": "No.674280",
-     "price": 16500,
-     "tags": [],
-     "rating": null,
-     "review_count": 0,
-     "prev": 8,
-     "move": "up"
-    },
-    {
-     "rank": 6,
      "id": "474281",
      "url": "https://www.bath-ec.com/fs/bath/474281",
      "image": "https://bath.fs-storage.jp/fs2cabinet/474/474281/474281-m-01-pl.jpg",
@@ -469,11 +439,11 @@
      ],
      "rating": null,
      "review_count": 0,
-     "prev": 5,
-     "move": "down"
+     "prev": 7,
+     "move": "up"
     },
     {
-     "rank": 7,
+     "rank": 5,
      "id": "678281",
      "url": "https://www.bath-ec.com/fs/bath/678281",
      "image": "https://bath.fs-storage.jp/fs2cabinet/678/678281/678281-m-01-pl.jpg",
@@ -488,27 +458,27 @@
      ],
      "rating": null,
      "review_count": 0,
+     "prev": 6,
+     "move": "up"
+    },
+    {
+     "rank": 6,
+     "id": "678330",
+     "url": "https://www.bath-ec.com/fs/bath/678330",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/678/678330/678330-m-01-pl.jpg",
+     "brand": "バスクラフト",
+     "name": "モカシンローファー",
+     "top_name": "No.678330 バスクラフト モカシンローファー【2E】",
+     "code": "No.678330",
+     "price": 9900,
+     "tags": [],
+     "rating": null,
+     "review_count": 0,
      "prev": 4,
      "move": "down"
     },
     {
-     "rank": 8,
-     "id": "678280",
-     "url": "https://www.bath-ec.com/fs/bath/678280",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/678/678280/678280-m-01-pl.jpg",
-     "brand": "クロールバリエ",
-     "name": "バイカラー ベルトモカシン(フェイクファーインソール付き)",
-     "top_name": "No.678280 クロールバリエ バイカラー ベルトモカシン(フェイクファーインソール付き) 【2026秋冬新作・新色】",
-     "code": "No.678280",
-     "price": 16500,
-     "tags": [],
-     "rating": null,
-     "review_count": 0,
-     "prev": 7,
-     "move": "down"
-    },
-    {
-     "rank": 9,
+     "rank": 7,
      "id": "551280",
      "url": "https://www.bath-ec.com/fs/bath/551280",
      "image": "https://bath.fs-storage.jp/fs2cabinet/551/551280/551280-m-01-pl.jpg",
@@ -521,23 +491,55 @@
      "rating": null,
      "review_count": 0,
      "prev": 9,
-     "move": "same"
+     "move": "up"
     },
     {
-     "rank": 10,
-     "id": "678283",
-     "url": "https://www.bath-ec.com/fs/bath/678283",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/678/678283/678283-m-01-pl.jpg",
+     "rank": 8,
+     "id": "674280",
+     "url": "https://www.bath-ec.com/fs/bath/674280",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/674/674280/674280-m-01-pl.jpg",
      "brand": "クロールバリエ",
-     "name": "厚底 レースアップ モカシンシューズ",
-     "top_name": "No.678283 クロールバリエ 厚底 レースアップ モカシンシューズ 【2026秋冬新作・新色】",
-     "code": "No.678283",
-     "price": 18700,
+     "name": "らく履き スニーカーローファー",
+     "top_name": "No.674280 クロールバリエ らく履き スニーカーローファー 【2026秋冬新作・新色】",
+     "code": "No.674280",
+     "price": 16500,
      "tags": [],
      "rating": null,
      "review_count": 0,
-     "prev": 10,
-     "move": "same"
+     "prev": 5,
+     "move": "down"
+    },
+    {
+     "rank": 9,
+     "id": "651281",
+     "url": "https://www.bath-ec.com/fs/bath/651281",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/651/651281/651281-m-01-pl.jpg",
+     "brand": "クロールバリエ",
+     "name": "スターモチーフモカシン",
+     "top_name": "No.651281 クロールバリエ スターモチーフモカシン 【2026秋冬新作・新色】",
+     "code": "No.651281",
+     "price": 15400,
+     "tags": [],
+     "rating": null,
+     "review_count": 0,
+     "prev": null,
+     "move": "new"
+    },
+    {
+     "rank": 10,
+     "id": "678280",
+     "url": "https://www.bath-ec.com/fs/bath/678280",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/678/678280/678280-m-01-pl.jpg",
+     "brand": "クロールバリエ",
+     "name": "バイカラー ベルトモカシン(フェイクファーインソール付き)",
+     "top_name": "No.678280 クロールバリエ バイカラー ベルトモカシン(フェイクファーインソール付き) 【2026秋冬新作・新色】",
+     "code": "No.678280",
+     "price": 16500,
+     "tags": [],
+     "rating": null,
+     "review_count": 0,
+     "prev": 8,
+     "move": "down"
     }
    ]
   },
@@ -561,11 +563,43 @@
      ],
      "rating": null,
      "review_count": 0,
-     "prev": 2,
-     "move": "up"
+     "prev": 1,
+     "move": "same"
     },
     {
      "rank": 2,
+     "id": "554101",
+     "url": "https://www.bath-ec.com/fs/bath/554101",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/554/554101/554101-m-01-pl.jpg",
+     "brand": "バスルーム",
+     "name": "オールウェザー レースアップスニーカー",
+     "top_name": "No.554101 バスルーム オールウェザー レースアップスニーカー 【定番人気商品】",
+     "code": "No.554101",
+     "price": 14300,
+     "tags": [],
+     "rating": null,
+     "review_count": 0,
+     "prev": 3,
+     "move": "up"
+    },
+    {
+     "rank": 3,
+     "id": "374284",
+     "url": "https://www.bath-ec.com/fs/bath/374284",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/374/374284/374284-m-01-pl.jpg",
+     "brand": "クロールバリエ",
+     "name": "軽量 ソフト スクエアスリッポン",
+     "top_name": "No.374284クロールバリエ軽量 ソフト スクエアスリッポン",
+     "code": "No.374284",
+     "price": 14300,
+     "tags": [],
+     "rating": null,
+     "review_count": 0,
+     "prev": 4,
+     "move": "up"
+    },
+    {
+     "rank": 4,
      "id": "960101",
      "url": "https://www.bath-ec.com/fs/bath/960101",
      "image": "https://bath.fs-storage.jp/fs2cabinet/960/960101/960101-m-01-pl.jpg",
@@ -579,40 +613,8 @@
      ],
      "rating": 4.6,
      "review_count": 28,
-     "prev": 1,
+     "prev": 2,
      "move": "down"
-    },
-    {
-     "rank": 3,
-     "id": "554101",
-     "url": "https://www.bath-ec.com/fs/bath/554101",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/554/554101/554101-m-01-pl.jpg",
-     "brand": "バスルーム",
-     "name": "オールウェザー レースアップスニーカー",
-     "top_name": "No.554101 バスルーム オールウェザー レースアップスニーカー 【定番人気商品】",
-     "code": "No.554101",
-     "price": 14300,
-     "tags": [],
-     "rating": null,
-     "review_count": 0,
-     "prev": 3,
-     "move": "same"
-    },
-    {
-     "rank": 4,
-     "id": "374284",
-     "url": "https://www.bath-ec.com/fs/bath/374284",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/374/374284/374284-m-01-pl.jpg",
-     "brand": "クロールバリエ",
-     "name": "軽量 ソフト スクエアスリッポン",
-     "top_name": "No.374284クロールバリエ軽量 ソフト スクエアスリッポン",
-     "code": "No.374284",
-     "price": 14300,
-     "tags": [],
-     "rating": null,
-     "review_count": 0,
-     "prev": 5,
-     "move": "up"
     },
     {
      "rank": 5,
@@ -627,8 +629,8 @@
      "tags": [],
      "rating": null,
      "review_count": 0,
-     "prev": 4,
-     "move": "down"
+     "prev": 5,
+     "move": "same"
     },
     {
      "rank": 6,
@@ -643,8 +645,8 @@
      "tags": [],
      "rating": null,
      "review_count": 0,
-     "prev": 10,
-     "move": "up"
+     "prev": 6,
+     "move": "same"
     },
     {
      "rank": 7,
@@ -662,8 +664,8 @@
      ],
      "rating": null,
      "review_count": 0,
-     "prev": 6,
-     "move": "down"
+     "prev": 8,
+     "move": "up"
     },
     {
      "rank": 8,
@@ -678,27 +680,11 @@
      "tags": [],
      "rating": null,
      "review_count": 0,
-     "prev": 9,
-     "move": "up"
+     "prev": 7,
+     "move": "down"
     },
     {
      "rank": 9,
-     "id": "374601c",
-     "url": "https://www.bath-ec.com/fs/bath/374601c",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/374/374601c/374601c-m-01-pl.jpg",
-     "brand": "newmo",
-     "name": "×ことりっぷ クラリーノ オールウェザーソフトスリッポン",
-     "top_name": "NO.374601C newmo ニューモ×ことりっぷ クラリーノ オールウェザーソフトスリッポン",
-     "code": "No.374601C",
-     "price": 15400,
-     "tags": [],
-     "rating": null,
-     "review_count": 0,
-     "prev": null,
-     "move": "new"
-    },
-    {
-     "rank": 10,
      "id": "074601",
      "url": "https://www.bath-ec.com/fs/bath/074601",
      "image": "https://bath.fs-storage.jp/fs2cabinet/074/074601/074601-m-01-pl.jpg",
@@ -710,8 +696,24 @@
      "tags": [],
      "rating": null,
      "review_count": 0,
-     "prev": 8,
-     "move": "down"
+     "prev": 9,
+     "move": "same"
+    },
+    {
+     "rank": 10,
+     "id": "174602",
+     "url": "https://www.bath-ec.com/fs/bath/174602",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/174/174602/174602-m-01-pl.jpg",
+     "brand": "newmo",
+     "name": "クラリーノ ストレッチ ハイカットスニーカー",
+     "top_name": "NO.174602 newmo クラリーノ ストレッチ ハイカットスニーカー",
+     "code": "No.174602",
+     "price": 15400,
+     "tags": [],
+     "rating": null,
+     "review_count": 0,
+     "prev": null,
+     "move": "new"
     }
    ]
   },
@@ -721,25 +723,6 @@
    "items": [
     {
      "rank": 1,
-     "id": "678284",
-     "url": "https://www.bath-ec.com/fs/bath/678284",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/678/678284/678284-m-01-pl.jpg",
-     "brand": "クロールバリエ",
-     "name": "厚底 サイドゴアショートブーツ",
-     "top_name": "No.678284 クロールバリエ 厚底 サイドゴアショートブーツ 【2026秋冬新作・新色】",
-     "code": "No.678284",
-     "price": 19800,
-     "tags": [
-      "3E相当",
-      "洗える"
-     ],
-     "rating": null,
-     "review_count": 0,
-     "prev": 2,
-     "move": "up"
-    },
-    {
-     "rank": 2,
      "id": "574283",
      "url": "https://www.bath-ec.com/fs/bath/574283",
      "image": "https://bath.fs-storage.jp/fs2cabinet/574/574283/574283-m-01-pl.jpg",
@@ -754,11 +737,46 @@
      ],
      "rating": null,
      "review_count": 0,
+     "prev": 2,
+     "move": "up"
+    },
+    {
+     "rank": 2,
+     "id": "674286",
+     "url": "https://www.bath-ec.com/fs/bath/674286",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/674/674286/674286-m-01-pl.jpg",
+     "brand": "クロールバリエ",
+     "name": "軽量2wayエコファーブーツ",
+     "top_name": "No.674286 クロールバリエ 軽量2wayエコファーブーツ 【2026秋冬新作・新色】",
+     "code": "No.674286",
+     "price": 17600,
+     "tags": [],
+     "rating": null,
+     "review_count": 0,
+     "prev": 6,
+     "move": "up"
+    },
+    {
+     "rank": 3,
+     "id": "678284",
+     "url": "https://www.bath-ec.com/fs/bath/678284",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/678/678284/678284-m-01-pl.jpg",
+     "brand": "クロールバリエ",
+     "name": "厚底 サイドゴアショートブーツ",
+     "top_name": "No.678284 クロールバリエ 厚底 サイドゴアショートブーツ 【2026秋冬新作・新色】",
+     "code": "No.678284",
+     "price": 19800,
+     "tags": [
+      "3E相当",
+      "洗える"
+     ],
+     "rating": null,
+     "review_count": 0,
      "prev": 1,
      "move": "down"
     },
     {
-     "rank": 3,
+     "rank": 4,
      "id": "374285",
      "url": "https://www.bath-ec.com/fs/bath/374285",
      "image": "https://bath.fs-storage.jp/fs2cabinet/374/374285/374285-m-01-pl.jpg",
@@ -773,25 +791,7 @@
      "rating": 4.8,
      "review_count": 4,
      "prev": 4,
-     "move": "up"
-    },
-    {
-     "rank": 4,
-     "id": "174652",
-     "url": "https://www.bath-ec.com/fs/bath/174652",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/174/174652/174652-m-01-pl.jpg",
-     "brand": "newmo",
-     "name": "クラリーノ ストレッチ ショートブーツ",
-     "top_name": "NO.174652 newmo クラリーノ ストレッチ ショートブーツ",
-     "code": "No.174652",
-     "price": 17600,
-     "tags": [
-      "ストレッチ"
-     ],
-     "rating": null,
-     "review_count": 0,
-     "prev": 5,
-     "move": "up"
+     "move": "same"
     },
     {
      "rank": 5,
@@ -810,30 +810,32 @@
      ],
      "rating": null,
      "review_count": 0,
-     "prev": 3,
-     "move": "down"
+     "prev": 5,
+     "move": "same"
     },
     {
      "rank": 6,
-     "id": "674286",
-     "url": "https://www.bath-ec.com/fs/bath/674286",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/674/674286/674286-m-01-pl.jpg",
-     "brand": "クロールバリエ",
-     "name": "軽量2wayエコファーブーツ",
-     "top_name": "No.674286 クロールバリエ 軽量2wayエコファーブーツ 【2026秋冬新作・新色】",
-     "code": "No.674286",
+     "id": "174652",
+     "url": "https://www.bath-ec.com/fs/bath/174652",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/174/174652/174652-m-01-pl.jpg",
+     "brand": "newmo",
+     "name": "クラリーノ ストレッチ ショートブーツ",
+     "top_name": "NO.174652 newmo クラリーノ ストレッチ ショートブーツ",
+     "code": "No.174652",
      "price": 17600,
-     "tags": [],
+     "tags": [
+      "ストレッチ"
+     ],
      "rating": null,
      "review_count": 0,
-     "prev": 6,
-     "move": "same"
+     "prev": 3,
+     "move": "down"
     }
    ]
   }
  ],
  "compare": {
-  "start": "2026-11-11",
-  "end": "2026-12-08"
+  "start": "2026-11-16",
+  "end": "2026-12-13"
  }
 }
