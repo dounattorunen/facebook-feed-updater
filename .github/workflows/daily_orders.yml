@@ -12,6 +12,10 @@ on:
       date:
         description: '受注日 YYYY-MM-DD（空欄なら前日）。指定すると送信済みでも送り直す'
         required: false
+      ship:
+        description: '出荷ベースのCSV（商品計・ポイント・他費用）も添付する（曜日に関係なく）'
+        type: boolean
+        default: false
 
 concurrency:
   group: ne-token          # トークンを使う処理を同時に動かさない
@@ -32,7 +36,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -q requests pyyaml
+      - run: pip install -q requests pyyaml jpholiday
 
       - name: 送っていない日のCSVを作ってメールで送る（直近3日・古い順）
         env:
@@ -42,7 +46,7 @@ jobs:
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
           MAIL_TO: ${{ secrets.MAIL_TO }}
-        run: python daily_orders/run.py --date "${{ github.event.inputs.date }}"
+        run: python daily_orders/run.py --date "${{ github.event.inputs.date }}" ${{ github.event.inputs.ship == 'true' && '--ship' || '' }}
 
       - name: 送信済みの日付を記録（日付だけ。中身は残さない）
         if: always()

@@ -17,4 +17,7 @@ Secrets：SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / MAIL_FROM / MAIL_T
 - 列：dt・合計・削除していない店舗（「ID：店舗略名」）。Shift-JIS・CRLF・カンマ区切り
 - ファイル名：ne_ship_goods_YYYYMMDD.csv（商品計）／ne_ship_point_…（ポイント）／ne_ship_other_…（他費用）
 - 2026/12/17 分で、画面の3つのCSVと見出し・数字が同じになることを確認済み
+- 添付するのは週の最初の営業日（月曜。月曜が祝日なら次の営業日。祝日は jpholiday で判定）に送る1通だけ。期間はその月の1日〜前日
+- 週の初めが月の1〜6日のときは、前月の最後までの分も添付する（月をまたいだ送り漏れを防ぐ）
+- 手動の送り直しで「ship」にチェックすると、曜日に関係なく添付する
 - 作れなかった日は受注一覧だけ送る
