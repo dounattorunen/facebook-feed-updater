@@ -1,0 +1,60 @@
+name: Pinterest Catalog Feed
+
+# Meta用フィードの更新（Update Facebook Feed・1日2回）が終わったあとに動く。
+# 作るのは pinterest_catalog/ の中のファイルだけ。ほかの処理のファイル・トークンには触らない。
+# FTPには、新しく作った縦長画像を pinterest/catalog_img/ に置くだけ（既存のファイルは上書きしない）。
+on:
+  workflow_run:
+    workflows: ["Update Facebook Feed"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "全商品の画像を作り直す（1 を入れる）"
+        required: false
+        default: ""
+
+concurrency:
+  group: pinterest-catalog
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow
+      - name: Build vertical images and feed
+        env:
+          FORCE_REBUILD: ${{ github.event.inputs.force }}
+        run: python pinterest_catalog/build_pinterest_catalog.py
+
+      # 画像が先、フィードのコミットは後。画像の転送に失敗したらフィードは更新しない
+      - name: Upload images via cURL
+        run: |
+          shopt -s nullglob
+          for f in pinterest_catalog/images/*.jpg; do
+            name=$(basename "$f")
+            echo "Uploading $name"
+            curl -sS --fail --ftp-create-dirs -T "$f" "ftp://${{ secrets.FTP_SERVER }}/public_html/pinterest/catalog_img/$name" --user "${{ secrets.FTP_USERNAME }}:${{ secrets.FTP_PASSWORD }}"
+          done
+
+      - name: Commit and push
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add pinterest_catalog/pinterest_catalog.csv pinterest_catalog/manifest.json
+          if git diff --staged --quiet; then echo "変更なし"; exit 0; fi
+          git commit -m "Pinterest catalog feed: $(TZ=Asia/Tokyo date +'%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 10; done
+          exit 1
