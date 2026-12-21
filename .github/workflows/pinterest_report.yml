@@ -1,0 +1,37 @@
+name: Pinterest Report (GA4)
+
+# 手動で実行すると、GA4のPinterest流入の実績を ALERT_MAIL_TO にメールで送る。
+# 読むだけ。リポジトリ・FTP・ほかの処理には触らない。
+# このリポジトリは公開なので、数字はログに出さず、メールにだけ書く。
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: "何か月ぶん取るか（既定13）"
+        required: false
+        default: "13"
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -q google-analytics-data
+      - name: GA4から取ってメールで送る
+        env:
+          GA4_SA_KEY: ${{ secrets.GA4_SA_KEY }}
+          REPORT_MONTHS: ${{ github.event.inputs.months }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          ALERT_MAIL_TO: ${{ secrets.ALERT_MAIL_TO }}
+        run: python pinterest_report/build_pinterest_report.py
