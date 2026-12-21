@@ -110,10 +110,12 @@ ORDER_NUM = {"goods_amount", "tax_amount", "delivery_fee_amount", "charge_amount
              "point_amount", "total_amount"}
 
 
-def fetch_orders(start, end, shop_ids=None, include_cancelled=False):
-    """受注伝票（1伝票1行）を返す。受注日で絞り込み、伝票番号の順に並べる。
+def fetch_orders(start, end, shop_ids=None, include_cancelled=False, by="order", status_ids=None):
+    """受注伝票（1伝票1行）を返す。日付で絞り込み、伝票番号の順に並べる。
 
-    start/end: 受注日の期間（datetime.date か 'YYYY-MM-DD'。end を含む）
+    start/end: 期間（datetime.date か 'YYYY-MM-DD'。end を含む）
+    by       : "order" なら受注日、"send" なら出荷確定日で絞り込む
+    status_ids: 受注状態区分のリスト（例 ["50"] = 出荷確定済）。None なら絞らない
     shop_ids : 店舗IDのリスト。None なら全店舗
     include_cancelled: False なら 受注キャンセル区分=0（有効な受注）だけ
 
@@ -123,12 +125,15 @@ def fetch_orders(start, end, shop_ids=None, include_cancelled=False):
     """
     start = dt.date.fromisoformat(str(start)[:10])
     end = dt.date.fromisoformat(str(end)[:10])
-    cond = {"receive_order_date-gte": f"{start} 00:00:00",
-            "receive_order_date-lt": f"{end + dt.timedelta(days=1)} 00:00:00"}
+    f = "receive_order_send_date" if by == "send" else "receive_order_date"
+    cond = {f + "-gte": f"{start} 00:00:00",
+            f + "-lt": f"{end + dt.timedelta(days=1)} 00:00:00"}
     if not include_cancelled:
         cond["receive_order_cancel_type_id-eq"] = "0"
     if shop_ids:
         cond["receive_order_shop_id-in"] = ",".join(str(s) for s in shop_ids)
+    if status_ids:
+        cond["receive_order_order_status_id-in"] = ",".join(str(s) for s in status_ids)
     raw = api.search_all("/api_v1_receiveorder_base/search", list(ORDER_FIELDS.values()), cond)
     out = []
     for r in raw:
@@ -149,7 +154,9 @@ def fetch_orders(start, end, shop_ids=None, include_cancelled=False):
 
 
 def shop_names():
-    """店舗ID → {"name": 店舗名, "abbr": 店舗略名}"""
-    raw = api.search_all("/api_v1_master_shop/search", ["shop_id", "shop_name", "shop_abbreviated_name"])
-    return {str(r["shop_id"]): {"name": r.get("shop_name") or "", "abbr": r.get("shop_abbreviated_name") or ""}
+    """店舗ID → {"name": 店舗名, "abbr": 店舗略名, "deleted": 削除済みか}"""
+    raw = api.search_all("/api_v1_master_shop/search",
+                         ["shop_id", "shop_name", "shop_abbreviated_name", "shop_deleted_flag"])
+    return {str(r["shop_id"]): {"name": r.get("shop_name") or "", "abbr": r.get("shop_abbreviated_name") or "",
+                                "deleted": str(r.get("shop_deleted_flag") or "0") == "1"}
             for r in raw}

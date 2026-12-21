@@ -7,6 +7,8 @@
 """
 import argparse
 import datetime as dt
+
+import jpholiday
 import subprocess
 import sys
 from pathlib import Path
@@ -18,10 +20,36 @@ LOOKBACK = 3
 JST = ZoneInfo("Asia/Tokyo")
 
 
+def is_business_day(d):
+    return d.weekday() < 5 and not jpholiday.is_holiday(d)
+
+
+def is_weekly_send_day(d):
+    """週の最初の営業日か（月曜。月曜が祝日なら次の営業日）"""
+    if not is_business_day(d):
+        return False
+    monday = d - dt.timedelta(days=d.weekday())
+    return all(not is_business_day(monday + dt.timedelta(days=i)) for i in range(d.weekday()))
+
+
+def build_shipping(day, out):
+    """出荷ベースのCSV（その月の1日〜day）。週の初めに、月をまたいで送り漏れた前月分も足す。作れなかったら []"""
+    ends = [day]
+    if day.day < 7:                                      # 前回（先週）の送付から月が変わった → 前月の最後までも送る
+        ends.insert(0, day.replace(day=1) - dt.timedelta(days=1))
+    files = []
+    for e in ends:
+        if subprocess.run([sys.executable, str(HERE / "build_shipping_csv.py"), "--date", str(e), "--out", out]).returncode:
+            return []
+        files += [f"{out}/ne_ship_{k}_{e:%Y%m%d}.csv" for k in ("goods", "point", "other")]
+    return files
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default="", help="受注日 YYYY-MM-DD（送り直し用）")
     ap.add_argument("--out", default="/tmp/daily_orders")
+    ap.add_argument("--ship", action="store_true", help="曜日に関係なく出荷ベースのCSVも添付する（送り直し用）")
     a = ap.parse_args()
     sent = set(SENT.read_text().split()) if SENT.exists() else set()
     if a.date:
@@ -39,8 +67,13 @@ def main():
     early = not a.date and dt.datetime.now(JST).hour < 6
     for d in days:
         subprocess.run([sys.executable, str(HERE / "build_csv.py"), "--date", str(d), "--out", a.out], check=True)
+        # 出荷ベースの売上：週の最初の営業日（月曜。祝日なら次の営業日）に送る1通にだけ添付する。
+        # 作れなかったときは受注一覧だけ送る
+        today = dt.datetime.now(JST).date()
+        weekly = (a.ship or is_weekly_send_day(today)) and d == days[-1]
+        extra = build_shipping(d, a.out) if weekly else []
         r = subprocess.run([sys.executable, str(HERE / "send_mail.py"), f"{a.out}/ne_orders_{d:%Y%m%d}.csv",
-                            "--day", str(d)])
+                            "--day", str(d), "--extra", *extra])
         if r.returncode != 0:
             if early:
                 print(f"{d} 分は送れなかったので、次の回で送ります")
