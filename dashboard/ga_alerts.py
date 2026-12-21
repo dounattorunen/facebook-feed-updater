@@ -56,8 +56,8 @@ def build(d):
     if other_y >= 30 and other_y >= other_avg * 3:
         items.append(f"・前日、配信名（LINE＋日付）の付いていないLINEからのセッションが {other_y:,} ありました（いつもは1日 {other_avg:.0f} 程度）。配信のURLにUTMを付け忘れていないか確認してください。")
 
-    # 4) 末尾「/」の重複URL
-    sl = d.get("slash_yday") or []
+    # 4) 末尾「/」の重複URL（新しく出て、前日に3回以上表示されたもの）
+    sl = [r for r in (d.get("slash_yday") or []) if r[1] >= 3]   # 外からの偶然の1〜2回は知らせない
     if sl:
         ex = "、".join(f"{p}（{v}回）" for p, v in sl[:5])
         items.append(f"・前日、末尾に「/」が付いたURLが新しく表示されました：{ex}" + (f" ほか{len(sl) - 5}件" if len(sl) > 5 else "") + "。どこかに「/」付きのリンクが新しくできていないか確認してください。")
