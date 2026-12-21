@@ -10,3 +10,11 @@
 - 送り直し：Actions の「受注一覧CSVの自動送信」→ Run workflow で日付を入れる
 
 Secrets：SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / MAIL_FROM / MAIL_TO
+
+## 出荷ベースの売上CSV（あわせて添付）
+- build_shipping_csv.py：ネクストエンジン「売上情報 → 出荷ベース」の商品計分析・ポイント分析・他費用分析の日別CSVと同じ形
+- 対象：出荷確定日がその日の伝票（受注状態=出荷確定済・キャンセル以外）。行はその月の1日〜前日のうち出荷のあった日
+- 列：dt・合計・削除していない店舗（「ID：店舗略名」）。Shift-JIS・CRLF・カンマ区切り
+- ファイル名：ne_ship_goods_YYYYMMDD.csv（商品計）／ne_ship_point_…（ポイント）／ne_ship_other_…（他費用）
+- 2026/12/17 分で、画面の3つのCSVと見出し・数字が同じになることを確認済み
+- 作れなかった日は受注一覧だけ送る

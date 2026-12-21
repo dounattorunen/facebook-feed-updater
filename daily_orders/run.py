@@ -39,8 +39,12 @@ def main():
     early = not a.date and dt.datetime.now(JST).hour < 6
     for d in days:
         subprocess.run([sys.executable, str(HERE / "build_csv.py"), "--date", str(d), "--out", a.out], check=True)
+        # 出荷ベースの売上（その月の1日〜d）。作れなかったときは受注一覧だけ送る
+        extra = [f"{a.out}/ne_ship_{k}_{d:%Y%m%d}.csv" for k in ("goods", "point", "other")]
+        if subprocess.run([sys.executable, str(HERE / "build_shipping_csv.py"), "--date", str(d), "--out", a.out]).returncode:
+            extra = []
         r = subprocess.run([sys.executable, str(HERE / "send_mail.py"), f"{a.out}/ne_orders_{d:%Y%m%d}.csv",
-                            "--day", str(d)])
+                            "--day", str(d), "--extra", *extra])
         if r.returncode != 0:
             if early:
                 print(f"{d} 分は送れなかったので、次の回で送ります")
