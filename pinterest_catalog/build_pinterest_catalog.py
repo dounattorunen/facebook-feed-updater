@@ -9,7 +9,7 @@ Meta用との違い：
 
 縦長の作り方：
   - 元画像が縦長に近い（幅/高さが 0.6〜0.75）→ 2:3 に切り抜く
-  - それ以外（正方形など）→ 幅いっぱいに置き、上下は同じ画像をぼかして埋める
+  - それ以外（正方形など）→ 幅いっぱいに置き、上下は画像の上端・下端の色で埋める
 """
 import csv
 import hashlib
@@ -21,7 +21,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "..", "facebook_feed.csv")
@@ -33,6 +33,7 @@ IMAGE_BASE_URL = "https://www.bath-ec.com/pinterest/catalog_img/"
 W, H = 1000, 1500
 CROP_MIN, CROP_MAX = 0.60, 0.75   # この幅/高さなら切り抜き、外れたらぼかし埋め
 MIN_ROWS = 100                    # これより少なければ異常とみなし、前回のファイルを残す
+FADE = 30                         # 画像と余白の境目をなじませる幅（px）
 MIN_KEEP_RATIO = 0.6              # 前回の件数の6割を切っても同じ
 FORCE = os.environ.get("FORCE_REBUILD") == "1"
 
@@ -64,16 +65,27 @@ def make_vertical(src):
             box = (0, top, src.width, top + new_h)
         return src.crop(box).resize((W, H), Image.LANCZOS)
 
-    # 幅いっぱいに置き、背景は同じ画像を拡大してぼかす
-    bg = src.copy()
-    s = max(W / bg.width, H / bg.height)
-    bg = bg.resize((round(bg.width * s) + 1, round(bg.height * s) + 1), Image.BILINEAR)
-    left, top = (bg.width - W) // 2, (bg.height - H) // 2
-    bg = bg.crop((left, top, left + W, top + H)).filter(ImageFilter.GaussianBlur(40))
-    bg = Image.blend(bg, Image.new("RGB", (W, H), (255, 255, 255)), 0.35)
+    # 幅いっぱいに置き、上下は画像の上端・下端の平均色で埋める（境目は短くなじませる）
     fg = src.resize((W, round(src.height * W / src.width)), Image.LANCZOS)
-    bg.paste(fg, (0, (H - fg.height) // 2))
-    return bg
+    top_color = _edge_color(fg, top=True)
+    bottom_color = _edge_color(fg, top=False)
+    y0 = (H - fg.height) // 2
+    canvas = Image.new("RGB", (W, H), top_color)
+    canvas.paste(Image.new("RGB", (W, H - y0 - fg.height // 2), bottom_color), (0, y0 + fg.height // 2))
+    mask = Image.new("L", fg.size, 255)
+    ramp = ImageDraw.Draw(mask)
+    for i in range(FADE):
+        a = round(255 * (i + 1) / (FADE + 1))
+        ramp.line([(0, i), (W, i)], fill=a)
+        ramp.line([(0, fg.height - 1 - i), (W, fg.height - 1 - i)], fill=a)
+    canvas.paste(fg, (0, y0), mask)
+    return canvas
+
+
+def _edge_color(im, top):
+    """画像の上端（または下端）数行の平均色"""
+    strip = im.crop((0, 0, im.width, 8)) if top else im.crop((0, im.height - 8, im.width, im.height))
+    return tuple(strip.resize((1, 1), Image.BOX).getpixel((0, 0)))
 
 
 def process(row, manifest):
