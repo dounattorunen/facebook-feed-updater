@@ -511,22 +511,6 @@
     },
     {
      "rank": 9,
-     "id": "651281",
-     "url": "https://www.bath-ec.com/fs/bath/651281",
-     "image": "https://bath.fs-storage.jp/fs2cabinet/651/651281/651281-m-01-pl.jpg",
-     "brand": "クロールバリエ",
-     "name": "スターモチーフモカシン",
-     "top_name": "No.651281 クロールバリエ スターモチーフモカシン 【2026秋冬新作・新色】",
-     "code": "No.651281",
-     "price": 15400,
-     "tags": [],
-     "rating": null,
-     "review_count": 0,
-     "prev": null,
-     "move": "new"
-    },
-    {
-     "rank": 10,
      "id": "678280",
      "url": "https://www.bath-ec.com/fs/bath/678280",
      "image": "https://bath.fs-storage.jp/fs2cabinet/678/678280/678280-m-01-pl.jpg",
@@ -540,6 +524,22 @@
      "review_count": 0,
      "prev": 8,
      "move": "down"
+    },
+    {
+     "rank": 10,
+     "id": "651281",
+     "url": "https://www.bath-ec.com/fs/bath/651281",
+     "image": "https://bath.fs-storage.jp/fs2cabinet/651/651281/651281-m-01-pl.jpg",
+     "brand": "クロールバリエ",
+     "name": "スターモチーフモカシン",
+     "top_name": "No.651281 クロールバリエ スターモチーフモカシン 【2026秋冬新作・新色】",
+     "code": "No.651281",
+     "price": 15400,
+     "tags": [],
+     "rating": null,
+     "review_count": 0,
+     "prev": null,
+     "move": "new"
     }
    ]
   },
