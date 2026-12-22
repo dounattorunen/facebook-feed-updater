@@ -10,6 +10,14 @@ Meta用との違い：
 縦長の作り方：
   - 元画像が縦長に近い（幅/高さが 0.6〜0.75）→ 2:3 に切り抜く
   - それ以外（正方形など）→ 幅いっぱいに置き、上下は画像の上端・下端の色で埋める
+
+商品ごとの指定（pinterest_catalog/overrides.csv、チェック用HTMLの「CSVで保存」の出力）：
+  - image_index … 使う画像（1=image_link、2以降=additional_image_link の順）
+  - mode … cover=切り出し（余白なし）/ fit=全体を収める（余白は bg 色）/ exclude=カタログに入れない
+  - x_percent … cover のとき、左右どこを切り出すか（0=左端、100=右端）
+  - valign … fit のとき、上寄せ top / 中央 center / 下寄せ bottom
+  - bg … fit のときの背景色（#rrggbb）
+  指定のない商品は、上の標準の作り方になる。
 """
 import csv
 import hashlib
@@ -36,6 +44,38 @@ MIN_ROWS = 100                    # これより少なければ異常とみな�
 FADE = 30                         # 画像と余白の境目をなじませる幅（px）
 MIN_KEEP_RATIO = 0.6              # 前回の件数の6割を切っても同じ
 FORCE = os.environ.get("FORCE_REBUILD") == "1"
+OVERRIDES_CSV = os.path.join(HERE, "overrides.csv")
+
+
+def load_overrides():
+    """商品ごとの指定を読む。ファイルがなければ指定なし"""
+    if not os.path.exists(OVERRIDES_CSV):
+        return {}
+    out = {}
+    with open(OVERRIDES_CSV, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            item_id = (r.get("id") or "").strip()
+            if not item_id:
+                continue
+            mode = (r.get("mode") or "cover").strip()
+            if mode not in ("cover", "fit", "exclude"):
+                continue
+            try:
+                idx = max(1, int(r.get("image_index") or 1))
+                x = min(100, max(0, float(r.get("x_percent") or 50)))
+            except ValueError:
+                continue
+            valign = (r.get("valign") or "center").strip()
+            if valign not in ("top", "center", "bottom"):
+                valign = "center"
+            bg = (r.get("bg") or "#ffffff").strip()
+            if not (len(bg) == 7 and bg.startswith("#")):
+                bg = "#ffffff"
+            out[item_id] = {"idx": idx, "mode": mode, "x": x, "valign": valign, "bg": bg}
+    return out
+
+
+OVERRIDES = {}
 
 
 def strip_v(url):
@@ -82,6 +122,26 @@ def make_vertical(src):
     return canvas
 
 
+def make_with_override(src, ov):
+    """商品ごとの指定（cover / fit）で 1000x1500 の画像を作る"""
+    if ov["mode"] == "fit":
+        scale = min(W / src.width, H / src.height)
+        fw, fh = max(1, round(src.width * scale)), max(1, round(src.height * scale))
+        fg = src.resize((fw, fh), Image.LANCZOS)
+        r, g, b = (int(ov["bg"][i:i + 2], 16) for i in (1, 3, 5))
+        canvas = Image.new("RGB", (W, H), (r, g, b))
+        y = {"top": 0, "center": (H - fh) // 2, "bottom": H - fh}[ov["valign"]]
+        canvas.paste(fg, ((W - fw) // 2, y))
+        return canvas
+    # cover：枠いっぱいに拡大し、はみ出した分を切る（左右の位置は x%、上下は中央）
+    scale = max(W / src.width, H / src.height)
+    cw, ch = max(W, round(src.width * scale)), max(H, round(src.height * scale))
+    big = src.resize((cw, ch), Image.LANCZOS)
+    left = round((cw - W) * ov["x"] / 100)
+    top = round((ch - H) * 0.5)
+    return big.crop((left, top, left + W, top + H))
+
+
 def _edge_color(im, top):
     """画像の上端（または下端）数行の平均色"""
     strip = im.crop((0, 0, im.width, 8)) if top else im.crop((0, im.height - 8, im.width, im.height))
@@ -91,13 +151,24 @@ def _edge_color(im, top):
 def process(row, manifest):
     """1商品ぶんの画像処理。(id, ハッシュ, 作り直したか) を返す。失敗したら None"""
     item_id = row["id"].strip()
+    ov = OVERRIDES.get(item_id)
     src_url = strip_v(row["image_link"].strip())
+    if ov:
+        extras = [strip_v(u.strip()) for u in (row.get("additional_image_link") or "").split(",") if u.strip()]
+        candidates = [src_url] + extras
+        if ov["idx"] <= len(candidates):
+            src_url = candidates[ov["idx"] - 1]
+        else:
+            print(f"  指定の画像番号が範囲外 {item_id}: {ov['idx']}（1枚目を使う）", file=sys.stderr)
     try:
         data = fetch(src_url)
-        digest = hashlib.sha1(data).hexdigest()[:8]
+        # 元画像の中身と、指定の内容の両方が変わったときだけ作り直す
+        sig = "" if not ov else f"|{ov['mode']}|{ov['x']}|{ov['valign']}|{ov['bg']}"
+        digest = hashlib.sha1(data + sig.encode()).hexdigest()[:8]
         if not FORCE and manifest.get(item_id) == digest:
             return item_id, digest, False
-        im = make_vertical(Image.open(io.BytesIO(data)).convert("RGB"))
+        src_im = Image.open(io.BytesIO(data)).convert("RGB")
+        im = make_with_override(src_im, ov) if ov else make_vertical(src_im)
         im.save(os.path.join(IMAGE_DIR, f"{item_id}.jpg"), "JPEG", quality=90)
         return item_id, digest, True
     except Exception as e:
@@ -106,12 +177,20 @@ def process(row, manifest):
 
 
 def main():
+    global OVERRIDES
+    OVERRIDES = load_overrides()
+    excluded = {i for i, o in OVERRIDES.items() if o["mode"] == "exclude"}
+    OVERRIDES = {i: o for i, o in OVERRIDES.items() if o["mode"] != "exclude"}
     with open(SOURCE, encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         rows = [r for r in reader if r.get("id", "").strip() and r.get("image_link", "").strip()]
     if len(rows) < MIN_ROWS:
         sys.exit(f"元フィードが {len(rows)} 件しかありません。前回のファイルを残して終了します。")
+
+    n_before = len(rows)
+    rows = [r for r in rows if r["id"].strip() not in excluded]   # 「広告に使わない」商品はカタログに入れない
+    print(f"指定あり {len(OVERRIDES)} 件、カタログから除外 {n_before - len(rows)} 件")
 
     manifest = {}
     if os.path.exists(MANIFEST):
@@ -144,7 +223,9 @@ def main():
     if os.path.exists(OUTPUT):
         with open(OUTPUT, encoding="utf-8-sig", newline="") as f:
             prev = sum(1 for _ in csv.DictReader(f))
-    if len(out_rows) < MIN_ROWS or (prev and len(out_rows) < prev * MIN_KEEP_RATIO):
+    # 前回との比較は、今回のカタログ対象（除外を引いた後）の件数を上限にする（除外を増やしても止まらないように）
+    base = min(prev, len(rows)) if prev else len(rows)
+    if len(out_rows) < MIN_ROWS or len(out_rows) < base * MIN_KEEP_RATIO:
         sys.exit(f"{len(out_rows)} 件しか作れませんでした（前回 {prev} 件）。前回のファイルを残して終了します。")
 
     with open(OUTPUT, "w", encoding="utf-8", newline="") as f:
