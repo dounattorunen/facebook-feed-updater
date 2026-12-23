@@ -8,10 +8,13 @@ Meta用との違い：
 product_type は product_types.csv（Criteo に登録済みだった分類）を使い、無い商品は商品名から決める。
 「sale」は sale_price がある商品に自動で付ける。
 """
+import concurrent.futures
 import csv
 import os
 import re
 import sys
+import urllib.error
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.join(HERE, "..", "facebook_feed.csv")
@@ -31,6 +34,23 @@ MIN_ROWS = 100          # これより少なければ異常とみなし、前回
 MIN_KEEP_RATIO = 0.6    # 前回の件数の6割を切っても同じ
 MAX_SKIP_RATIO = 0.1    # 必須項目が空で外す商品がこれを超えたら、フィード全体の異常とみなす
 REQUIRED = ("id", "title", "link", "image_link", "price", "availability")
+
+
+def image_missing(url):
+    """画像が「無い」と分かったときだけ True。通信の失敗などは True にしない（一斉に外れないように）"""
+    for method in ("HEAD", "GET"):
+        try:
+            req = urllib.request.Request(url, method=method, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=20) as res:
+                return not res.headers.get("Content-Type", "").startswith("image/")
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410):
+                return True
+            if method == "GET":
+                return False
+        except Exception:
+            return False
+    return False
 
 
 def read_csv(path):
@@ -87,6 +107,11 @@ def main():
         missing = [k for k in REQUIRED if not r[k]]
         # 画像の準備中の新商品などは、その商品だけ外して更新を続ける
         (skipped if missing else rows).append((r, missing) if missing else r)
+    # 画像の欄はあっても、まだアップされていない商品も外す（画像が入れば次の更新で戻る）
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+        gone = list(ex.map(lambda r: image_missing(r["image_link"]), rows))
+    skipped += [(r, ["image_link（画像が開けない）"]) for r, g in zip(rows, gone) if g]
+    rows = [r for r, g in zip(rows, gone) if not g]
     for r, missing in skipped:
         print(f"::warning title=Criteoフィード::{r['id']} は {', '.join(missing)} が空のため外しました")
     errors = check(rows)
