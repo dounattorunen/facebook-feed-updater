@@ -32,6 +32,22 @@ jobs:
       - name: Run script
         run: python update_feed.py
 
+      # ①' メイン画像が未登録で外した商品があれば、メールで知らせる（新しく見つかったときだけ）
+      #     送信の設定は「朝のお知らせ」と同じ Secrets。送れなくても後の処理は続ける
+      - name: Notify items without images
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          ALERT_MAIL_TO: ${{ secrets.ALERT_MAIL_TO }}
+        run: |
+          if [ -f no_image_alert.json ]; then
+            set +e; python dashboard/send_alert.py no_image_alert.json; rc=$?; set -e
+            if [ "$rc" = "1" ]; then echo "::warning title=画像未登録のメール::メールを送れませんでした"; fi
+          fi
+
       # ② CSVからPinterest用XMLを生成（カテゴリ別フィード＋pinterest_seen.json）
       - name: Generate Pinterest XML
         run: python generate_pinterest.py
@@ -41,7 +57,7 @@ jobs:
         run: |
           git config --global user.name 'github-actions[bot]'
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add facebook_feed.csv chatgpt_feed.csv pinterest_seen.json
+          git add facebook_feed.csv chatgpt_feed.csv pinterest_seen.json no_image_notified.json
           git diff --quiet && git diff --staged --quiet || git commit -m "Update feed: $(date +'%Y-%m-%d %H:%M:%S')"
           git pull --rebase origin main
           git push

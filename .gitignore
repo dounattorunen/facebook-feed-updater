@@ -3,3 +3,4 @@ __pycache__/
 ranking/tokens_out.json
 ne_tokens_out.json
 pinterest_catalog/images/
+no_image_alert.json

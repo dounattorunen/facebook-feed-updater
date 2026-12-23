@@ -413,6 +413,44 @@ def page_image_urls(page_html, item_id):
 #   Facebook用から外れるので、それを元にする Criteo用・Pinterest にも載らない。画像を登録すれば翌朝から載る。
 NO_IMAGE_ITEMS = {}                 # 商品番号: 理由
 NO_IMAGE_MAX_RATIO = 0.3            # これを超える数が「画像なし」なら確認の失敗とみなし、外さない
+NO_IMAGE_NOTIFIED_FILE = "no_image_notified.json"   # メールで知らせ済みの品番（コミットして次回に引き継ぐ）
+NO_IMAGE_ALERT_FILE = "no_image_alert.json"         # 今回のメールの中身（dashboard/send_alert.py が読む。コミットしない）
+
+def write_no_image_alert(no_image, rows_by_id):
+    """新しく画像未登録になった商品があるときだけ、メールの中身を書く。
+    1日2回の実行で同じ商品を何度も知らせないよう、知らせ済みの品番を no_image_notified.json に残す
+    （画像が登録されて一覧から消えた品番は記録からも消えるので、また未登録になれば再び知らせる）。"""
+    import json
+    try:
+        notified = set(json.load(open(NO_IMAGE_NOTIFIED_FILE, encoding="utf-8")))
+    except Exception:
+        notified = set()
+    current = set(no_image)
+    new = sorted(current - notified)
+    alert = {"alert": bool(new)}
+    if new:
+        lines = [
+            "バスオンラインショップの商品フィード（Facebook・ChatGPT・Criteo・Pinterest）で、",
+            "メイン画像が未登録の商品が見つかったため、フィードから外しました。",
+            "futureshopで画像を登録すると、次の実行（毎日6時・12時）から自動でフィードに戻ります。",
+            "",
+            "■ 新しく見つかった商品",
+        ]
+        for item_id in new:
+            r = rows_by_id.get(item_id, {})
+            lines += [f"・{item_id}  {r.get('title', '')}".rstrip(),
+                      f"　理由：{no_image[item_id]}",
+                      f"　{str(r.get('link', '')).split('?')[0]}"]
+        others = sorted(current - set(new))
+        if others:
+            lines += ["", "■ 以前からまだ画像が未登録の商品", "・" + "、".join(others)]
+        lines += ["", "※ セールのために品番を枝分けした直後などに起こります。親品番の画像では代用していません。",
+                  "（このメールは GitHub Actions の Update Facebook Feed から自動で送っています）"]
+        alert["subject"] = f"【要対応】画像未登録の商品をフィードから外しました（{len(new)}件）"
+        alert["body"] = "\n".join(lines)
+    json.dump(alert, open(NO_IMAGE_ALERT_FILE, "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump(sorted(current), open(NO_IMAGE_NOTIFIED_FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return new
 
 def main_image_missing(image_url):
     """メイン画像が無ければ理由を、あれば空文字を返す（一時的な失敗に備えて1回やり直す）"""
@@ -1431,6 +1469,9 @@ def main():
     print(f"ChatGPT用フィードを出力しました: {chatgpt_output_file}（{len(chatgpt_rows)}商品 / 除外 {len(chatgpt_excluded)}商品）")
     for item_id, reason in chatgpt_excluded:
         print(f"  - 除外 {item_id}: {reason}")
+    new_no_image = write_no_image_alert(no_image, {r.get("id", ""): r for r in processed_rows})
+    if new_no_image:
+        print(f"画像未登録のメール：新しく見つかった {len(new_no_image)} 件を知らせます")
     if no_image:
         print(f"\n[要確認] メイン画像が未登録のため、Facebook用・ChatGPT用から外した商品: {len(no_image)}件（画像を登録すれば翌朝から載ります）")
         for item_id, why in no_image.items():
