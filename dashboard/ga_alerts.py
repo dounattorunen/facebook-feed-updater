@@ -56,6 +56,34 @@ def build(d):
     if other_y >= 30 and other_y >= other_avg * 3:
         items.append(f"・前日、配信名（LINE＋日付）の付いていないLINEからのセッションが {other_y:,} ありました（いつもは1日 {other_avg:.0f} 程度）。配信のURLにUTMを付け忘れていないか確認してください。")
 
+    # 5) 広告からの流入の急減（前週・前々週の同じ曜日の平均と比べる）
+    #    広告の流入元は前日分でも早く確定するので、前日で判定する（自然検索などは確定が遅いので見ない）
+    def ad_group(name):
+        p = (name.split(" / ") + ["", ""])[:2]
+        src, med = p[0].lower(), p[1].lower()
+        if src == "google" and med == "cpc":
+            return "Google広告"
+        if re.search(r"facebook|instagram|^ig$|meta", src) and med not in ("referral", "organic", "(none)", ""):
+            return "Meta広告"
+        if src == "criteo":
+            return "Criteo"
+        return None
+    mins = {"Google広告": 100, "Meta広告": 40, "Criteo": 25}   # 普段これより少ない媒体は、減っても知らせない
+    by = {}
+    for r in d.get("src", []):
+        if r[0] not in (last, last - 7, last - 14):
+            continue
+        g = ad_group(names[r[1]])
+        if g:
+            o = by.setdefault(g, {})
+            o[r[0]] = o.get(r[0], 0) + r[2]
+    for g, lim in mins.items():
+        o = by.get(g, {})
+        base = (o.get(last - 7, 0) + o.get(last - 14, 0)) / 2
+        y_ = o.get(last, 0)
+        if base >= lim and y_ < base / 2:
+            items.append(f"・前日の{g}からのセッションが {y_:,} で、前週・前々週の同じ曜日の平均（{base:,.0f}）の半分を下回っています。広告の停止・予算切れ・商品の不承認などがないか、代理店に確認してください。")
+
     # 4) 末尾「/」の重複URL（新しく出て、前日に3回以上表示されたもの）
     sl = [r for r in (d.get("slash_yday") or []) if r[1] >= 3]   # 外からの偶然の1〜2回は知らせない
     if sl:
