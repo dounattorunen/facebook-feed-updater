@@ -407,6 +407,24 @@ def page_image_urls(page_html, item_id):
     return urls
 
 
+# メイン画像（1枚目）が未登録の商品は、Facebook用・ChatGPT用から外して警告を出す。
+#   セールのために品番を枝分けした（特定の色だけセール等）直後は、画像が未登録のことがある。
+#   親品番の画像で代用すると、違う色の写真になり得る（＝嘘になる）ので代用はしない。
+#   Facebook用から外れるので、それを元にする Criteo用・Pinterest にも載らない。画像を登録すれば翌朝から載る。
+NO_IMAGE_ITEMS = {}                 # 商品番号: 理由
+NO_IMAGE_MAX_RATIO = 0.3            # これを超える数が「画像なし」なら確認の失敗とみなし、外さない
+
+def main_image_missing(image_url):
+    """メイン画像が無ければ理由を、あれば空文字を返す（一時的な失敗に備えて1回やり直す）"""
+    if not str(image_url or "").strip():
+        return "画像URLが空（futureshopに画像未登録）"
+    for attempt in range(2):
+        if check_image_exists(image_url):
+            return ""
+        time.sleep(1)
+    return "画像が開けない（未登録の可能性）"
+
+
 def check_image_exists(image_url):
     try:
         req = urllib.request.Request(image_url, method='HEAD')
@@ -445,6 +463,10 @@ def process_row(row, timestamp):
 
     # 【A】メイン画像の処理
     original_url = row.get("image_link", "")
+    if item_id:
+        missing = main_image_missing(original_url)
+        if missing:
+            NO_IMAGE_ITEMS[item_id] = missing
     if original_url:
         separator = "&" if "?" in original_url else "?"
         row["image_link"] = f"{original_url}{separator}v={timestamp}"
@@ -1339,9 +1361,16 @@ def main():
         if ok < len(targets) * 0.5:
             print("::warning title=在庫の自動判定::商品ページの在庫表を半数以上読み取れませんでした（サイト構成の変更やアクセス制限の可能性）。在庫による除外・ラベルは読み取れた商品だけに適用しています。")
 
+    # メイン画像が無い商品（大量に出たときは確認の失敗とみなして外さない）
+    no_image = dict(NO_IMAGE_ITEMS)
+    if processed_rows and len(no_image) > max(5, len(processed_rows) * NO_IMAGE_MAX_RATIO):
+        print(f"::warning title=画像の確認::メイン画像が開けない商品が {len(no_image)} 件と多すぎるため、画像サーバーの一時的な不調とみなし、画像URLが空の商品以外は除外していません。")
+        no_image = {k: v for k, v in no_image.items() if v.startswith("画像URLが空")}
+
     chatgpt_rows, chatgpt_excluded = [], []
     for row, stock in zip(processed_rows, stocks):
-        reason = chatgpt_exclude_reason(row)
+        reason = ("画像未登録: " + no_image[row.get("id", "")]) if row.get("id", "") in no_image else ""
+        reason = reason or chatgpt_exclude_reason(row)
         if not reason and CHATGPT_EXCLUDE_LOW_VARIANT_STOCK:
             reason = low_variant_reason(stock)
         if reason:
@@ -1380,7 +1409,9 @@ def main():
     with open(output_file, "w", encoding="utf-8", newline="") as outfile:
         writer = csv.DictWriter(outfile, fieldnames=meta_fieldnames)
         writer.writeheader()
-        writer.writerows(meta_rows)
+        # 画像未登録はFacebook用に書き出さない（Criteo・Pinterestにも載らない）。
+        # meta_rows 自体は processed_rows と1行ずつ対応させたまま（サイト内検索の作成で使うため）
+        writer.writerows([m for m in meta_rows if m.get("id", "") not in no_image])
 
     print(f"Facebook用フィードを出力しました: {output_file}")
 
@@ -1400,6 +1431,10 @@ def main():
     print(f"ChatGPT用フィードを出力しました: {chatgpt_output_file}（{len(chatgpt_rows)}商品 / 除外 {len(chatgpt_excluded)}商品）")
     for item_id, reason in chatgpt_excluded:
         print(f"  - 除外 {item_id}: {reason}")
+    if no_image:
+        print(f"\n[要確認] メイン画像が未登録のため、Facebook用・ChatGPT用から外した商品: {len(no_image)}件（画像を登録すれば翌朝から載ります）")
+        for item_id, why in no_image.items():
+            print(f"::warning title=画像未登録 {item_id}::{why} → フィードから除外しました。futureshopで画像を登録してください。")
     if WASH_WARNINGS:
         print(f"\n[要確認] 洗えないブランドの商品に「洗える」系の表現が {len(WASH_WARNINGS)} 件あります。futureshop管理画面で修正してください。")
         for item_id, group, field, snippet in WASH_WARNINGS:
