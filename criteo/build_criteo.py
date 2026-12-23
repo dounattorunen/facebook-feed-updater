@@ -29,6 +29,8 @@ TYPE_WORDS = ["傘", "ブーツ", "サンダル", "ミュール",
               "スニーカー", "ローファー", "モカシン", "スリッポン", "パンプス", "バレエ"]
 MIN_ROWS = 100          # これより少なければ異常とみなし、前回のファイルを残す
 MIN_KEEP_RATIO = 0.6    # 前回の件数の6割を切っても同じ
+MAX_SKIP_RATIO = 0.1    # 必須項目が空で外す商品がこれを超えたら、フィード全体の異常とみなす
+REQUIRED = ("id", "title", "link", "image_link", "price", "availability")
 
 
 def read_csv(path):
@@ -71,9 +73,6 @@ def check(rows):
     if len({r["id"] for r in rows}) != len(rows):
         errors.append("id が重複しています")
     for r in rows:
-        missing = [k for k in ("id", "title", "link", "image_link", "price", "availability") if not r[k]]
-        if missing:
-            errors.append(f"{r['id']}: {', '.join(missing)} が空です")
         # 商品番号の先頭の0が消えると、サイトのCriteoタグの番号と合わなくなる
         if r["link"].split("?")[0].rstrip("/").split("/")[-1] != r["id"]:
             errors.append(f"{r['id']}: id と商品ページのURLが一致しません")
@@ -82,8 +81,17 @@ def check(rows):
 
 def main():
     types = {r["id"]: r["product_type"] for r in read_csv(TYPES)}
-    rows = [build(r, types) for r in read_csv(SOURCE)]
+    rows, skipped = [], []
+    for src in read_csv(SOURCE):
+        r = build(src, types)
+        missing = [k for k in REQUIRED if not r[k]]
+        # 画像の準備中の新商品などは、その商品だけ外して更新を続ける
+        (skipped if missing else rows).append((r, missing) if missing else r)
+    for r, missing in skipped:
+        print(f"::warning title=Criteoフィード::{r['id']} は {', '.join(missing)} が空のため外しました")
     errors = check(rows)
+    if len(skipped) > (len(rows) + len(skipped)) * MAX_SKIP_RATIO:
+        errors.append(f"必須項目が空の商品が多すぎます（{len(skipped)}件）")
     if errors:
         print("::error title=Criteoフィード::前回のファイルを残しました。" + " / ".join(errors[:10]))
         sys.exit(1)
