@@ -183,7 +183,7 @@ def main():
     OVERRIDES = {i: o for i, o in OVERRIDES.items() if o["mode"] != "exclude"}
     with open(SOURCE, encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
+        fieldnames = list(reader.fieldnames)
         rows = [r for r in reader if r.get("id", "").strip() and r.get("image_link", "").strip()]
     if len(rows) < MIN_ROWS:
         sys.exit(f"元フィードが {len(rows)} 件しかありません。前回のファイルを残して終了します。")
@@ -217,6 +217,7 @@ def main():
         out["image_link"] = f"{IMAGE_BASE_URL}{item_id}.jpg?v={digest}"
         if "additional_image_link" in out:
             out["additional_image_link"] = ""
+        out["custom_label_2"] = "vertical"   # 縦長カタログの商品の印。広告の商品グループはこの印で絞る
         out_rows.append(out)
 
     prev = 0
@@ -228,6 +229,8 @@ def main():
     if len(out_rows) < MIN_ROWS or len(out_rows) < base * MIN_KEEP_RATIO:
         sys.exit(f"{len(out_rows)} 件しか作れませんでした（前回 {prev} 件）。前回のファイルを残して終了します。")
 
+    if "custom_label_2" not in fieldnames:
+        fieldnames.append("custom_label_2")
     with open(OUTPUT, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fieldnames)
         w.writeheader()
