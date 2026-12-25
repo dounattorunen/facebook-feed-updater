@@ -19,3 +19,9 @@
   - https://www.bath-ec.com/fs/bath/4722
   + https://www.bath-ec.com/fs/bath/074601sale2
   + https://www.bath-ec.com/fs/bath/174601sale
+2026-12-25 17:08 削除 0 / 追加 5
+  + https://www.bath-ec.com/fs/bath/551280sale
+  + https://www.bath-ec.com/fs/bath/474281sale2
+  + https://www.bath-ec.com/fs/bath/385nsale2
+  + https://www.bath-ec.com/fs/bath/529203sale2
+  + https://www.bath-ec.com/fs/bath/694sale2
