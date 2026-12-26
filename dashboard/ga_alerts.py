@@ -48,7 +48,7 @@ def build(d):
             continue
         if re.search(r"LINE\d{8}", " / ".join(p[1:])):
             continue
-        if p[1] not in ("richmenu", "display"):
+        if p[1] not in ("richmenu", "display", "step"):   # step は新しい友だちへの自動配信
             if r[0] == last:
                 other_y += r[2]
             elif last - 28 <= r[0] < last:
