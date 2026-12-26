@@ -182,8 +182,15 @@ td.heat{min-width:56px}
   </section>
 
   <section class="panel">
-    <h2>リッチメニュー・LINE広告・その他<small>枠や経路ごと</small></h2>
+    <h2>配信先の種類ごとの比較<small>直近45日に配信したもの。配信名の末尾（_all・_open など）で分けています</small></h2>
+    <div class="tablewrap"><table id="lnSeg"></table></div>
+    <div class="note">配信名の付け方：見ている人向けは「LINE20270110_all」、開いた人向けは「LINE20270110_open」のように、LINE＋配信日のあとに種類を付けます。末尾が無い配信は「区別なし」にまとめます。購入・売上は、その配信のリンクから来たセッションでの購入です（GAの数字）。</div>
+  </section>
+
+  <section class="panel">
+    <h2>自動配信・リッチメニュー・LINE広告・その他<small>枠や経路ごと</small></h2>
     <div class="tablewrap"><table id="lnOther"></table></div>
+    <div class="note">新しい友だちへの自動配信は、URLの utm_medium を「step」、utm_campaign を「step1」「step2」にすると、ここに通数ごとに出ます。リッチメニューは utm_medium「richmenu」、utm_campaign に枠の名前です。</div>
   </section>
 </main>
 <script>
@@ -582,8 +589,8 @@ td.heat{min-width:56px}
 
 
   // ===== LINE タブ =====
-  var LN_CATS = ['配信', 'リッチメニュー', 'LINE広告', 'その他LINE'];
-  var LN_COLORS = {'配信': '#2f5d8a', 'リッチメニュー': '#7fa3c7', 'LINE広告': '#b9b9b9', 'その他LINE': '#dedede'};
+  var LN_CATS = ['配信', '自動配信', 'リッチメニュー', 'LINE広告', 'その他LINE'];
+  var LN_COLORS = {'配信': '#2f5d8a', '自動配信': '#4a8f6b', 'リッチメニュー': '#7fa3c7', 'LINE広告': '#b9b9b9', 'その他LINE': '#dedede'};
   // 参照元/メディア/キャンペーン → [区分, 配信名や枠名]（LINEでなければ null）
   function lnCat(srcName) {
     var p = String(srcName).split(' / '), src = p[0] || '', m = p[1] || '', c = p.slice(2).join(' / ');
@@ -591,6 +598,7 @@ td.heat{min-width:56px}
     if (src === 'line') {
       var d = /LINE\d{8}/.exec(c) || /LINE\d{8}/.exec(m);
       if (d) return ['配信', /^LINE\d{8}/.test(c) ? c : m];
+      if (m === 'step') return ['自動配信', c && c !== '(not set)' ? c : '(名前なし)'];
       if (m === 'richmenu') return ['リッチメニュー', c && c !== '(not set)' ? c : '(名前なし)'];
       if (m === 'display') return ['LINE広告', c && c !== '(not set)' ? c : 'LINE広告'];
       return ['その他LINE', 'line / ' + m];
@@ -614,7 +622,12 @@ td.heat{min-width:56px}
       var kd = keyDay[k] || (keyDay[k] = {}); kd[r[0]] = (kd[r[0]] || 0) + r[2];
     });
     var sumCat = function (cat, day) { return (catDay[cat] || {})[day] || 0; };
-    var keyBuy = {}, keyItems = {};
+    var keyBuy = {}, keyItems = {}, keyBuy30 = {};
+    (D.src || []).forEach(function (r) {
+      if (r[0] < LAST() - 29) return;
+      var c = lnCat(D.dict.src[r[1]]); if (!c || c[0] === '配信') return;
+      var k = c[0] + '|' + c[1], o = keyBuy30[k] || (keyBuy30[k] = [0, 0]); o[0] += r[4]; o[1] += r[5];
+    });
     (D.src || []).forEach(function (r) {
       var c = lnCat(D.dict.src[r[1]]); if (!c || c[0] !== '配信') return;
       var k = c[0] + '|' + c[1], o = keyBuy[k] || (keyBuy[k] = [0, 0]); o[0] += r[4]; o[1] += r[5];
@@ -678,17 +691,39 @@ td.heat{min-width:56px}
       tr.onclick = function () { var d = el('lnLag').querySelector('tr.items[data-for="' + tr.dataset.i + '"]'); var open = d.style.display === 'none'; d.style.display = open ? '' : 'none'; tr.classList.toggle('open', open); };
     });
 
-    // リッチメニュー・LINE広告・その他
+    // 配信先の種類ごとの比較
+    var SEG = {all: '見ている人向け（_all）', open: '開いた人向け（_open）', '': '区別なし'};
+    var seg = {};
+    rows.forEach(function (r) {
+      var m = /^LINE\d{8}_?([^ /]*)/.exec(r.name), key = m ? m[1].toLowerCase() : '';
+      var o = seg[key] || (seg[key] = {name: SEG[key] || ('_' + key), n: 0, s: 0, p: 0, rv: 0});
+      o.n += 1; o.s += r.vals.reduce(function (a, b) { return a + b; }, 0); o.p += r.buy[0]; o.rv += r.buy[1];
+    });
+    var segRows = Object.keys(seg).map(function (k) { return seg[k]; }).sort(function (a, b) { return b.n - a.n; });
+    table('lnSeg', [
+      {h: '配信先の種類', l: 1, v: function (r) { return r.name; }},
+      {h: '配信数', v: function (r) { return r.n; }, f: function (r) { return N(r.n); }},
+      {h: 'セッション', v: function (r) { return r.s; }, f: function (r) { return N(r.s); }},
+      {h: '1配信あたり', v: function (r) { return r.s / r.n; }, f: function (r) { return N(r.s / r.n); }},
+      {h: '購入', v: function (r) { return r.p; }, f: function (r) { return N(r.p); }},
+      {h: '売上（GA）', v: function (r) { return r.rv; }, f: function (r) { return Y(r.rv); }},
+      {h: '1配信あたり売上', v: function (r) { return r.rv / r.n; }, f: function (r) { return Y(r.rv / r.n); }}
+    ], segRows);
+
+    // 自動配信・リッチメニュー・LINE広告・その他
     var others = Object.keys(keyCat).filter(function (k) { return keyCat[k][0] !== '配信'; }).map(function (k) {
       var kd = keyDay[k], s = function (a) { var t = 0; for (var dd = a; dd <= L; dd++) t += kd[dd] || 0; return t; };
-      return {cat: keyCat[k][0], name: keyCat[k][1], y: kd[L] || 0, w: s(L - 6), m: s(L - 29)};
+      var b = keyBuy30[k] || [0, 0];
+      return {cat: keyCat[k][0], name: keyCat[k][1], y: kd[L] || 0, w: s(L - 6), m: s(L - 29), p: b[0], rv: b[1]};
     }).filter(function (r) { return r.m > 0; }).sort(function (a, b) { return LN_CATS.indexOf(a.cat) - LN_CATS.indexOf(b.cat) || b.m - a.m; });
     table('lnOther', [
       {h: '区分', l: 1, v: function (r) { return r.cat; }},
       {h: '枠・経路', l: 1, v: function (r) { return r.name; }},
       {h: '昨日', v: function (r) { return r.y; }, f: function (r) { return N(r.y); }},
       {h: '直近7日', v: function (r) { return r.w; }, f: function (r) { return N(r.w); }},
-      {h: '直近30日', v: function (r) { return r.m; }, f: function (r) { return N(r.m); }}
+      {h: '直近30日', v: function (r) { return r.m; }, f: function (r) { return N(r.m); }},
+      {h: '購入（30日）', v: function (r) { return r.p; }, f: function (r) { return N(r.p); }},
+      {h: '売上（30日）', v: function (r) { return r.rv; }, f: function (r) { return Y(r.rv); }}
     ], others);
   }
 
