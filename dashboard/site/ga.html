@@ -183,19 +183,27 @@ td.heat{min-width:56px}
   </section>
 
   <section class="panel">
-    <h2>配信ごとのセッションと購入<small>直近45日に配信したもの。配信日から何日後に来たか。行を押すと、その配信から見られた商品が出ます</small></h2>
+    <div class="controls">
+      <div class="presets" id="lnPresets"></div>
+      <div><label>期間</label><input type="date" id="lnFrom"> 〜 <input type="date" id="lnTo"></div>
+    </div>
+    <div class="note" id="lnPeriodNote">ここで選んだ期間は、下の3つの表に使います（配信の表は、配信日がこの期間に入る配信）。上の昨日のカードと30日のグラフは固定です。</div>
+  </section>
+
+  <section class="panel">
+    <h2>配信ごとのセッションと購入<small>選んだ期間に配信したもの。配信日から何日後に来たか。行を押すと、その配信から見られた商品が出ます</small></h2>
     <div class="tablewrap" style="max-height:none"><table id="lnLag"></table></div>
     <div class="note">配信はURLの「LINE＋日付」の名前でまとめています。翌日以降の数字には、配信のリンクから一度来た人が、後日ブックマークなどから直接来た分も含まれます（GAは直前の流入元に寄せて数えるため）。色が濃いほどセッションが多い日です。<br>「見られた商品」は、その配信から来た人が見た商品を閲覧の多い順に並べています（直近60日分）。よく見られたのに購入0の商品は赤です。カート投入は12/18から数えています。</div>
   </section>
 
   <section class="panel">
-    <h2>配信先の種類ごとの比較<small>直近45日に配信したもの。配信名の末尾（_all・_open など）で分けています</small></h2>
+    <h2>配信先の種類ごとの比較<small>選んだ期間に配信したもの。配信名の末尾（_all・_open など）で分けています</small></h2>
     <div class="tablewrap"><table id="lnSeg"></table></div>
     <div class="note">配信名の付け方：見ている人向けは「LINE20270110_all」、開いた人向けは「LINE20270110_open」のように、LINE＋配信日のあとに種類を付けます。末尾が無い配信は「区別なし」にまとめます。購入・売上は、その配信のリンクから来たセッションでの購入です（GAの数字）。</div>
   </section>
 
   <section class="panel">
-    <h2>自動配信・リッチメニュー・LINE広告・その他<small>枠や経路ごと</small></h2>
+    <h2>自動配信・リッチメニュー・LINE広告・その他<small>枠や経路ごと。選んだ期間の合計</small></h2>
     <div class="tablewrap"><table id="lnOther"></table></div>
     <div class="note">新しい友だちへの自動配信は、URLの utm_medium を「step」、utm_campaign を「step1」「step2」にすると、ここに通数ごとに出ます。リッチメニューは utm_medium「richmenu」、utm_campaign に枠の名前です。</div>
   </section>
@@ -665,8 +673,29 @@ td.heat{min-width:56px}
   function wd(s) { return WD[new Date(s + 'T00:00:00Z').getUTCDay()]; }
   var lnChartObj;
 
+  var LN_PRESETS = [
+    ['30', '直近30日', function () { return [LAST() - 29, LAST()]; }],
+    ['m', '今月', function () { return [d2i(D.range.to.slice(0, 8) + '01'), LAST()]; }],
+    ['pm', '先月', function () { var e = D.range.to, y = +e.slice(0, 4), mo = +e.slice(5, 7) - 1; if (mo === 0) { y--; mo = 12; } return [d2i(y + '-' + String(mo).padStart(2, '0') + '-01'), d2i(e.slice(0, 8) + '01') - 1]; }]
+  ];
+  var lnInit = false;
+  function lnSetPreset(k) {
+    var p = LN_PRESETS.filter(function (x) { return x[0] === k; })[0], r = p[2]();
+    el('lnFrom').value = i2d(r[0]); el('lnTo').value = i2d(r[1]);
+    document.querySelectorAll('#lnPresets button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
+  }
   function renderLineView() {
     var L = LAST(), det = d2i(D.range.detail_from);
+    if (!lnInit) {
+      lnInit = true;
+      el('lnPresets').innerHTML = LN_PRESETS.map(function (p) { return '<button data-k="' + p[0] + '">' + p[1] + '</button>'; }).join('');
+      el('lnPresets').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { lnSetPreset(b.dataset.k); renderLineSafe(); }); });
+      ['lnFrom', 'lnTo'].forEach(function (id) { el(id).min = D.range.detail_from; el(id).max = D.range.to; el(id).addEventListener('change', function () { document.querySelectorAll('#lnPresets button').forEach(function (b) { b.classList.remove('on'); }); renderLineSafe(); }); });
+      lnSetPreset('30');
+    }
+    var pa = Math.max(det, d2i(el('lnFrom').value)), pb = Math.min(L, d2i(el('lnTo').value));
+    if (isNaN(pa) || isNaN(pb)) { pa = L - 29; pb = L; }
+    if (pa > pb) { var t_ = pa; pa = pb; pb = t_; }
     var catDay = {}, keyDay = {}, keyCat = {};
     (D.src || []).forEach(function (r) {
       if (r[0] < det) return;
@@ -678,7 +707,7 @@ td.heat{min-width:56px}
     var sumCat = function (cat, day) { return (catDay[cat] || {})[day] || 0; };
     var keyBuy = {}, keyItems = {}, keyBuy30 = {};
     (D.src || []).forEach(function (r) {
-      if (r[0] < LAST() - 29) return;
+      if (r[0] < pa || r[0] > pb) return;
       var c = lnCat(D.dict.src[r[1]]); if (!c || c[0] === '配信') return;
       var k = c[0] + '|' + c[1], o = keyBuy30[k] || (keyBuy30[k] = [0, 0]); o[0] += r[4]; o[1] += r[5];
     });
@@ -722,7 +751,7 @@ td.heat{min-width:56px}
       var name = keyCat[k][1], sd = lnDate(name), s0 = sd ? d2i(sd) : null, kd = keyDay[k], vals = cols.map(function () { return 0; }), all = 0;
       Object.keys(kd).forEach(function (dd) { dd = +dd; all += kd[dd]; if (s0 == null || dd < s0) return; var off = dd - s0; cols.forEach(function (c, ci) { if (off >= c[1] && off <= c[2]) vals[ci] += kd[dd]; }); });
       return {k: k, name: name, sd: sd, s0: s0, vals: vals, all: all, buy: keyBuy[k] || [0, 0]};
-    }).filter(function (r) { return r.s0 != null && r.s0 >= L - 44; }).sort(function (a, b) { return b.s0 - a.s0; });
+    }).filter(function (r) { return r.s0 != null && r.s0 >= pa && r.s0 <= pb; }).sort(function (a, b) { return b.s0 - a.s0; });
     var max = 1; rows.forEach(function (r) { r.vals.forEach(function (v) { if (v > max) max = v; }); });
     var h = '<tr><th class="l">配信</th><th>配信日</th>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '<th>合計</th><th>購入</th><th>売上（GA）</th></tr>';
     rows.forEach(function (r, i) {
@@ -739,7 +768,7 @@ td.heat{min-width:56px}
         : '見られた商品のデータはまだありません（直近60日分を数えています）';
       h += '<tr class="items" data-for="' + i + '" style="display:none"><td class="l" colspan="11">' + body + '</td></tr>';
     });
-    if (!rows.length) h += '<tr><td class="l" colspan="11">直近45日の配信はありません</td></tr>';
+    if (!rows.length) h += '<tr><td class="l" colspan="11">この期間の配信はありません</td></tr>';
     el('lnLag').innerHTML = h;
     el('lnLag').querySelectorAll('tr.camp').forEach(function (tr) {
       tr.onclick = function () { var d = el('lnLag').querySelector('tr.items[data-for="' + tr.dataset.i + '"]'); var open = d.style.display === 'none'; d.style.display = open ? '' : 'none'; tr.classList.toggle('open', open); };
@@ -766,28 +795,29 @@ td.heat{min-width:56px}
 
     // 自動配信・リッチメニュー・LINE広告・その他
     var others = Object.keys(keyCat).filter(function (k) { return keyCat[k][0] !== '配信'; }).map(function (k) {
-      var kd = keyDay[k], s = function (a) { var t = 0; for (var dd = a; dd <= L; dd++) t += kd[dd] || 0; return t; };
+      var kd = keyDay[k], sm = 0; for (var dd = pa; dd <= pb; dd++) sm += kd[dd] || 0;
       var b = keyBuy30[k] || [0, 0];
-      return {cat: keyCat[k][0], name: keyCat[k][1], y: kd[L] || 0, w: s(L - 6), m: s(L - 29), p: b[0], rv: b[1]};
+      return {cat: keyCat[k][0], name: keyCat[k][1], y: kd[L] || 0, m: sm, avg: sm / (pb - pa + 1), p: b[0], rv: b[1]};
     }).filter(function (r) { return r.m > 0; }).sort(function (a, b) { return LN_CATS.indexOf(a.cat) - LN_CATS.indexOf(b.cat) || b.m - a.m; });
     table('lnOther', [
       {h: '区分', l: 1, v: function (r) { return r.cat; }},
       {h: '枠・経路', l: 1, v: function (r) { return r.name; }},
       {h: '昨日', v: function (r) { return r.y; }, f: function (r) { return N(r.y); }},
-      {h: '直近7日', v: function (r) { return r.w; }, f: function (r) { return N(r.w); }},
-      {h: '直近30日', v: function (r) { return r.m; }, f: function (r) { return N(r.m); }},
-      {h: '購入（30日）', v: function (r) { return r.p; }, f: function (r) { return N(r.p); }},
-      {h: '売上（30日）', v: function (r) { return r.rv; }, f: function (r) { return Y(r.rv); }}
+      {h: '期間のセッション', v: function (r) { return r.m; }, f: function (r) { return N(r.m); }},
+      {h: '1日平均', v: function (r) { return r.avg; }, f: function (r) { return (Math.round(r.avg * 10) / 10).toLocaleString('ja-JP'); }},
+      {h: '購入', v: function (r) { return r.p; }, f: function (r) { return N(r.p); }},
+      {h: '売上（GA）', v: function (r) { return r.rv; }, f: function (r) { return Y(r.rv); }}
     ], others);
   }
 
   var lineDrawn = false;
+  function renderLineSafe() { try { renderLineView(); } catch (e) { el('lnCards').innerHTML = '<div class="note">表示できませんでした</div>'; } }
   function showView() {
     var line = location.hash === '#line';
     el('viewSite').style.display = line ? 'none' : '';
     el('viewLine').style.display = line ? '' : 'none';
     el('tabSite').classList.toggle('on', !line); el('tabLine').classList.toggle('on', line);
-    if (line && D && !lineDrawn) { lineDrawn = true; try { renderLineView(); } catch (e) { el('lnCards').innerHTML = '<div class="note">表示できませんでした</div>'; } }
+    if (line && D && !lineDrawn) { lineDrawn = true; renderLineSafe(); }
     if (!line && chart) chart.resize();
   }
   window.addEventListener('hashchange', showView);
