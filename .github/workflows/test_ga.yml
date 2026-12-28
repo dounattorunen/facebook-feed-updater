@@ -13,20 +13,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -q google-analytics-data
-      - name: 取得してお知らせを判定する
+      - name: おすすめ枠のデータ確認
         env:
           GA4_SA_KEY: ${{ secrets.GA4_SA_KEY }}
-        run: |
-          python dashboard/build_ga.py --out /tmp/ga.json > /tmp/err.txt 2>&1 && echo "取得：OK" || { echo "取得：NG"; grep -oE "(InvalidArgument|PermissionDenied|[A-Za-z]+Error)[^0-9]{0,200}" /tmp/err.txt | head -3; exit 1; }
-          python dashboard/ga_alerts.py --ga /tmp/ga.json --out /tmp/alert.json
-          python - <<'PY'
-          import json
-          d = json.load(open('/tmp/ga.json')); a = json.load(open('/tmp/alert.json'))
-          print('slash_yday：', 'OK' if isinstance(d.get('slash_yday'), list) else 'NG')
-          print('メモ：', '読めなかった' if d.get('notes') is None else '読めた')
-          print('お知らせ：', 'あり' if a.get('alert') else 'なし', '（エラー）' if a.get('error') else '')
-          b = a.get('body', '')
-          for key, lab in [('購入が', '購入の急減'), ('セッションが', 'セッションの急減'), ('カート投入', 'カート投入0件'), ('UTMを付け忘れ', 'UTMの付け忘れ'), ('末尾に「/」', '「/」付きURL')]:
-              if key in b: print('　種類：', lab)
-          PY
-          rm -f /tmp/ga.json /tmp/alert.json /tmp/err.txt
+        run: python dashboard/probe_rcmd.py 2>&1 | grep -vE "^[0-9]" | sed -E 's/(GA4_SA_KEY|private_key).*//' | tail -30
