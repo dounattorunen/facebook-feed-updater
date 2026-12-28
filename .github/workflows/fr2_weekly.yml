@@ -1,0 +1,47 @@
+name: FR2 Weekly
+
+# FutureRecommend2（レコメンド）から、サイトで公開をやめた商品を外すCSVを週1回メールで送る。
+# 管理画面はreCAPTCHA付きのログインのため、取り込みは人の手（メールのCSVをドラッグ）で行う。
+# 「更新」ボタンが使えるのは 10:00〜17:00 なので、月曜の朝に届くようにする。
+# 書き込むのは recommend/fr2_live_items.json だけ。ほかの処理のファイルには触らない。
+on:
+  schedule:
+    - cron: '45 22 * * 0'   # 毎週月曜 日本時間 7:45
+  workflow_dispatch:
+
+concurrency:
+  group: fr2-weekly
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Check items removed from the site
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          ALERT_MAIL_TO: ${{ secrets.ALERT_MAIL_TO }}
+        run: python recommend/fr2_weekly.py
+      - name: Commit state
+        if: always()
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git add recommend/fr2_live_items.json || true
+          git diff --staged --quiet || git commit -m "FR2 weekly: $(TZ=Asia/Tokyo date +'%Y-%m-%d')"
+          git pull --rebase origin main
+          git push
