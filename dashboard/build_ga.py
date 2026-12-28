@@ -27,6 +27,10 @@
            段階は view_item（商品を見た）→ add_to_cart（カートに入れた）→ view_cart（カートを見た）→ purchase（購入）
   itematc : [d, 商品番号（dict.item と共通）, カートに入れた点数]
   notes  : [[開始日, 終了日, タイトル, 説明]]  GA4 の「メモ」（管理 > メモ）。施策の記録としてグラフに重ねる
+  rcmd   : [d, デバイス番号（dict.dev と共通）, 枠の番号（dict.rc）, クリック数, クリックのあったセッション数]
+           FutureRecommend2 のおすすめ枠のクリック（イベント click、event_category = rcmdjp、event_label = 枠のテンプレート名）
+  rcmdcv : [d, 種類（0 = おすすめを押した人、1 = 商品を見た人）, 1段目の人数, 1時間以内に購入まで進んだ人数]
+           GA4 のファネル（日別）。日をまたいで足すと同じ人が重なる（延べ人数）
   slash_yday : [[ページパス, 表示回数]]  前日に初めて表示された（前の28日間には無かった）、末尾が「/」の商品・カテゴリURL（朝のお知らせ用）
              LINE（参照元 line）から来たセッションで売れた商品。月ごとのLINE配信実績の共有用
 
@@ -41,9 +45,10 @@ from zoneinfo import ZoneInfo
 
 from google.analytics.data_v1beta import BetaAnalyticsDataClient
 from google.analytics.data_v1beta.types import (
-    DateRange, Dimension, Filter, FilterExpression, Metric, OrderBy, RunReportRequest,
+    DateRange, Dimension, Filter, FilterExpression, FilterExpressionList, Metric, OrderBy, RunReportRequest,
 )
 from google.oauth2 import service_account
+from google.protobuf import duration_pb2
 
 PROPERTY = "properties/262596083"
 JST = ZoneInfo("Asia/Tokyo")
@@ -120,7 +125,7 @@ def build():
     data = {"v": 2, "generated_at": dt.datetime.now(JST).isoformat(timespec="minutes"), "property": PROPERTY,
             "range": {"from": str(start), "detail_from": str(det), "heavy_from": str(hvy), "to": str(end)},
             "note": "GAの売上・購入数はGAの計測値（ネクストエンジンの売上とは一致しない）"}
-    dic = {k: Dic() for k in ["src", "ch", "dev", "lp", "ev", "q", "line", "li", "step"]}
+    dic = {k: Dic() for k in ["src", "ch", "dev", "lp", "ev", "q", "line", "li", "step", "rc"]}
 
     # 全体の日別
     data["daily"] = sorted([di(r[0])] + r[1:] for r in run(
@@ -213,6 +218,16 @@ def build():
         li_names.setdefault(r[3], r[4])
         data["lineview"].append([dic["src"](f"{r[0]} / {r[1]} / {r[2]}"), dic["li"](r[3])] + r[5:9])
 
+    # FutureRecommend2 のおすすめ枠（取れなくても他の表は出す）
+    try:
+        data["rcmd"] = [[di(r[0]), dic["dev"](r[1]), dic["rc"](r[2])] + r[3:] for r in run(
+            c, ["date", "deviceCategory", "customEvent:event_label"], ["eventCount", "sessions"], det, end,
+            flt=FilterExpression(and_group=FilterExpressionList(expressions=[
+                eq("eventName", "click"), eq("customEvent:event_category", "rcmdjp")])))]
+    except Exception:
+        data["rcmd"] = None
+    data["rcmdcv"] = rcmd_cv(det, end, di)
+
     # 期間を選べない参考情報（直近28日）
     cur_s = end - dt.timedelta(days=27)
     data["key_events"] = run(c, ["eventName"], ["keyEvents"], cur_s, end, order_metric="keyEvents")
@@ -230,6 +245,48 @@ def build():
     data["dict"]["item"] = data_item_names
     data["dict"]["li"] = [[k, li_names.get(k, "")] for k in dic["li"].names]
     return data
+
+
+def rcmd_cv(start, end, di):
+    """おすすめを押した人・商品を見た人のうち、1時間以内に購入まで進んだ人数（日別。GA4 のファネル）
+    読めなくてもダッシュボードは動くので、失敗したら None にする"""
+    try:
+        from google.analytics.data_v1alpha import AlphaAnalyticsDataClient
+        from google.analytics.data_v1alpha import types as A
+        info = json.loads(os.environ["GA4_SA_KEY"])
+        cred = service_account.Credentials.from_service_account_info(
+            info, scopes=["https://www.googleapis.com/auth/analytics.readonly"])
+        ac = AlphaAnalyticsDataClient(credentials=cred)
+
+        def step(name, ev, cat=None, within=None):
+            pf = A.FunnelParameterFilterExpression(funnel_parameter_filter=A.FunnelParameterFilter(
+                event_parameter_name="event_category", string_filter=A.StringFilter(value=cat))) if cat else None
+            st = A.FunnelStep(name=name, filter_expression=A.FunnelFilterExpression(
+                funnel_event_filter=A.FunnelEventFilter(event_name=ev, funnel_parameter_filter_expression=pf)))
+            if within:
+                st.within_duration_from_prior_step = duration_pb2.Duration(seconds=within)
+            return st
+
+        out = []
+        for kind, first in enumerate([step("first", "click", "rcmdjp"), step("first", "view_item")]):
+            res = ac.run_funnel_report(A.RunFunnelReportRequest(
+                property=PROPERTY, date_ranges=[A.DateRange(start_date=str(start), end_date=str(end))],
+                funnel=A.Funnel(is_open_funnel=False, steps=[first, step("buy", "purchase", within=3600)]),
+                funnel_visualization_type=A.RunFunnelReportRequest.FunnelVisualizationType.TRENDED_FUNNEL))
+            hd = [h.name for h in res.funnel_visualization.dimension_headers]
+            i_step, i_date = hd.index("funnelStepName"), hd.index("date")
+            day = {}
+            for r in res.funnel_visualization.rows:
+                dv = [v.value for v in r.dimension_values]
+                if not dv[i_date].isdigit():
+                    continue
+                n = int(float(r.metric_values[0].value or 0))
+                o = day.setdefault(dv[i_date], [0, 0])
+                o[0 if dv[i_step].startswith("1") else 1] += n
+            out += [[di(d), kind, v[0], v[1]] for d, v in sorted(day.items())]
+        return out
+    except Exception:
+        return None
 
 
 def notes(start, end):

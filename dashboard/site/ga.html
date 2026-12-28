@@ -104,6 +104,13 @@ td.heat{min-width:56px}
   </section>
 
   <section class="panel">
+    <h2>おすすめ（FutureRecommend2）の効果<small id="rcmdSub"></small></h2>
+    <div class="kpis" id="rcmdKpis"></div>
+    <div class="tablewrap" style="margin-top:12px"><table id="rcmd"></table></div>
+    <div class="note" id="rcmdNote"></div>
+  </section>
+
+  <section class="panel">
     <h2>参照元/メディア別<small>1セッションあたり売上で広告の質を見る</small><label class="opt"><input type="checkbox" id="byCamp"> キャンペーンまで分ける</label></h2>
     <div class="tablewrap"><table id="src"></table></div>
     <div class="note" id="srcNote"></div>
@@ -283,6 +290,7 @@ td.heat{min-width:56px}
     safe('chart', function () { renderChart(a, b, ya); });
     safe('funnelDev', function () { renderFunnel(a, b, det); });
     safe('cartItems', function () { renderCartItems(a, b, hvy); });
+    safe('rcmd', function () { renderRcmd(a, b, pa, pb, det); });
     safe('src', function () { renderSrc(a, b, pa, pb, det); });
     safe('ch', function () { renderSmall('ch', D.ch, D.dict.ch, a, b, det); });
     safe('dev', function () { renderSmall('dev', D.dev, D.dict.dev, a, b, det); });
@@ -412,6 +420,52 @@ td.heat{min-width:56px}
       {h: '購入/カート', v: function (r) { return div(r.pu, r.c); }, f: function (r) { return P(div(r.pu, r.c), 0); }}
     ], rs);
     el('cartSub').textContent = 'カート投入3点以上';
+  }
+
+  // ---- おすすめ（FutureRecommend2）の効果 ----
+  // 枠のテンプレート名 → 表示名（新しい枠はテンプレート名のまま出す）
+  var RC_LABEL = {fs_recommend: '商品ページ「この商品を見たお客様は」（PC）', fs_recommend_sp: '商品ページ「この商品を見たお客様は」（スマホ）',
+    fs_cart: 'カートのおすすめ（PC）', fs_cart_sp: 'カートのおすすめ（スマホ）', fs_history: '閲覧履歴（PC）', fs_history_sp: '閲覧履歴（スマホ）'};
+  function renderRcmd(a, b, pa, pb, det) {
+    if (!D.rcmd) { el('rcmdKpis').innerHTML = '<div class="note">おすすめのデータはまだありません（次の更新から入ります）。</div>'; el('rcmd').innerHTML = ''; el('rcmdNote').textContent = ''; return; }
+    var from = clip(a, det), names = D.dict.rc || [];
+    function byRc(x, y) {
+      var m = {};
+      D.rcmd.forEach(function (r) { if (r[0] < x || r[0] > y) return; var o = m[r[2]] || (m[r[2]] = [0, 0]); o[0] += r[3]; o[1] += r[4]; });
+      return m;
+    }
+    function cv(x, y) {   // [押した人, 押した人の購入, 見た人, 見た人の購入]
+      var t = [0, 0, 0, 0];
+      (D.rcmdcv || []).forEach(function (r) { if (r[0] < x || r[0] > y) return; t[r[1] * 2] += r[2]; t[r[1] * 2 + 1] += r[3]; });
+      return t;
+    }
+    var c = byRc(from, b), p = pb >= det ? byRc(clip(pa, det), pb) : {};
+    var clicks = 0, pclicks = 0, ses = 0;
+    Object.keys(c).forEach(function (k) { clicks += c[k][0]; ses += c[k][1]; });
+    Object.keys(p).forEach(function (k) { pclicks += p[k][0]; });
+    var vi = 0;
+    (D.funnel || []).forEach(function (r) { if (r[0] >= from && r[0] <= b && D.dict.step[r[2]] === 'view_item') vi += r[3]; });
+    var k = cv(from, b), kp = pb >= det ? cv(clip(pa, det), pb) : null;
+    var rcR = div(k[1], k[0]), viR = div(k[3], k[2]);
+    function card(lb, v, sub) { return '<div class="kpi"><div class="lb">' + lb + '</div><div class="v">' + v + '</div><div class="cmp">' + (sub || '') + '</div></div>'; }
+    el('rcmdKpis').innerHTML =
+      card('おすすめのクリック', N(clicks), '前期間比 ' + chg(clicks, pclicks)) +
+      card('押したセッションの割合', P(div(ses, vi), 1), '商品を見たセッションのうち') +
+      card('押した人の購入率', P(rcR, 1), kp ? '前期間 ' + P(div(kp[1], kp[0]), 1) : '') +
+      card('商品を見た人の購入率', P(viR, 1), rcR != null && viR ? '押した人は ' + (rcR / viR).toFixed(1) + '倍' : '');
+    var rows = Object.keys(c).map(function (i) { var q = p[i] || [0, 0]; return {k: RC_LABEL[names[+i]] || names[+i], n: c[i][0], s: c[i][1], pn: q[0]}; })
+      .sort(function (x, y) { return y.n - x.n; });
+    table('rcmd', [
+      {h: '枠', l: 1, v: function (r) { return r.k; }},
+      {h: 'クリック', v: function (r) { return r.n; }, f: function (r) { return N(r.n); }},
+      {h: '前期間比', v: function (r) { return div(r.n, r.pn); }, f: function (r) { return chg(r.n, r.pn); }},
+      {h: '押したセッション', v: function (r) { return r.s; }, f: function (r) { return N(r.s); }},
+      {h: 'クリックの割合', v: function (r) { return div(r.n, clicks); }, f: function (r) { return P(div(r.n, clicks), 1); }}
+    ], rows);
+    el('rcmdSub').textContent = 'おすすめ枠の商品を押した回数と、押した人の購入';
+    el('rcmdNote').textContent = '購入率は「おすすめを押した（または商品を見た）あと1時間以内に購入した人」の割合です。日ごとの人数を足しているので延べ人数です。' +
+      'もともと買う気の強い人ほどおすすめも押すので、倍率はおすすめの効果そのものではなく目安です。2026/12/28 に、サイトから消えた商品をおすすめから外しました。' +
+      (D.rcmdcv ? '' : '（購入率のデータは取れませんでした）') + rangeNote(a, det, 'この欄');
   }
 
   function clip(a, from) { return Math.max(a, from); }
