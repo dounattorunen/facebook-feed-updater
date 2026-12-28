@@ -13,7 +13,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -q google-analytics-data
-      - name: おすすめ枠のデータ確認
+      - name: おすすめ枠の取り込み確認
         env:
           GA4_SA_KEY: ${{ secrets.GA4_SA_KEY }}
-        run: python dashboard/probe_rcmd.py 2>&1 | grep -vE "^[0-9]" | sed -E 's/(GA4_SA_KEY|private_key).*//' | tail -30
+        run: |
+          python dashboard/build_ga.py --out /tmp/ga.json > /dev/null 2>&1 && echo "取得：OK" || echo "取得：NG"
+          python -c "import json;d=json.load(open('/tmp/ga.json'));r=d.get('rcmd');c=d.get('rcmdcv');print('rcmd:', 'None' if r is None else ('あり' if r else '空'), d['dict'].get('rc'));print('rcmdcv:', 'None' if c is None else ('あり' if c else '空'), sorted({x[1] for x in (c or [])}))"
+          rm -f /tmp/ga.json
