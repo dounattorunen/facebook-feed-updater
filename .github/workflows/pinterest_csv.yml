@@ -26,7 +26,12 @@ jobs:
 
       # facebook_feed.csv（毎朝の自動実行で更新済み）から縦長画像とCSVを作成
       - name: Generate images and CSV
-        run: python generate_pinterest_csv.py
+        id: gen
+        run: |
+          python generate_pinterest_csv.py
+          rows=$(python -c "import csv; print(sum(1 for _ in csv.DictReader(open('pinterest_bulk.csv', encoding='utf-8'))))")
+          echo "CSVの件数: $rows"
+          echo "rows=$rows" >> "$GITHUB_OUTPUT"
 
       # 画像をfutureshopのFTPへ転送（pinterest/img/ フォルダ）
       - name: Upload images via cURL
@@ -48,12 +53,29 @@ jobs:
           git pull --rebase origin main
           git push
 
-      # 通知用のIssue（Pinterest CSV Reminder が作成）を閉じる
+      # 通知用のIssue（Pinterest CSV Reminder が作成）を閉じる。CSVが0件のときは閉じずに知らせる
       - name: Close reminder issue
+        if: steps.gen.outputs.rows != '0'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           for n in $(gh issue list -R "$REPO" --state open --search '"Pinterestの予約ピンCSVを作成・アップロードしてください" in:title' --json number --jq '.[].number'); do
-            gh issue close "$n" -R "$REPO" --comment "新しい pinterest_bulk.csv を作成しました。忘れずに Pinterest にアップロードしてください。"
+            gh issue close "$n" -R "$REPO" --comment "新しい pinterest_bulk.csv を作成しました（${{ steps.gen.outputs.rows }}件）。忘れずに Pinterest にアップロードしてください。"
           done
+
+      - name: Notify no target products
+        if: steps.gen.outputs.rows == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          TITLE="Pinterestの予約ピンCSVを作成・アップロードしてください"
+          MSG="@${{ github.repository_owner }} pinterest_bulk.csv を作りましたが、対象の商品がなく0件でした。アップロードは不要です。在庫あり・未投稿・ボードの決まる靴がないためです（新商品の追加やボードの追加で対象が増えます）。"
+          nums=$(gh issue list -R "$REPO" --state open --search "\"$TITLE\" in:title" --json number --jq '.[].number')
+          if [ -n "$nums" ]; then
+            for n in $nums; do gh issue comment "$n" -R "$REPO" --body "$MSG"; done
+          else
+            gh issue create -R "$REPO" --title "$TITLE" --body "$MSG"
+          fi
+          echo "::warning::対象の商品がなく、CSVは0件でした"
